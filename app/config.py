@@ -151,14 +151,15 @@ class Settings(BaseSettings):
 
     storage_backend: str = "memory"  # "memory" or "gcp"
     google_cloud_project: str = ""
-    google_cloud_location: str = "asia-south1"
+    google_cloud_location: str = "global"
     firestore_database: str = "(default)"
     gcs_bucket_name: str = ""
 
     use_vertex_ai: bool = False
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
-    embedding_model: str = "text-embedding-004"
+    gemini_model: str = "gemini-3.5-flash"
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dimensionality: int = 768
 
     token_pepper: str = "dev-local-pepper-change-in-production"
     rate_limit_reports_per_min: int = 15

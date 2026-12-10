@@ -46,7 +46,7 @@ flowchart TD
    - Validates uploads (JPEG/PNG/WebP magic bytes, <= 5 MB), strips EXIF/GPS metadata with Pillow, and resizes/compresses images.
    - Calls Gemini (`GEMINI_MODEL`) with structured JSON output to extract public attributes (`category`, `sub_type`, `colours`, `brand`, `material`, `distinguishing_marks`, `visible_text`, `normalised_description`) and split hidden details (`private_details`) for found items.
    - Detects personal IDs (`contains_personal_id`) and generates a Gaussian-blurred public thumbnail while keeping the original private.
-   - Computes and stores the embedding (`EMBEDDING_MODEL`) once per item.
+   - Computes and stores a 768-dimensional embedding (`EMBEDDING_MODEL`, one text per request) once per item.
 2. **Matching Agent (`app/agents/matching_agent.py`)**
    - Runs **autonomously and synchronously** on every new report submission before the response returns (safe under Cloud Run request CPU allocation).
    - Applies a cheap pre-filter first: opposite report type, compatible category (`COMPATIBLE_CATEGORIES`), found timestamp after lost timestamp within 14 days, and haversine distance <= 1,500 m across the 11 campus coordinates.
@@ -212,7 +212,7 @@ gcloud run deploy lost-found-detective \
   --allow-unauthenticated \
   --no-cpu-throttling \
   --service-account "${SA_EMAIL}" \
-  --set-env-vars "APP_ENV=production,STORAGE_BACKEND=gcp,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},GCS_BUCKET_NAME=${BUCKET_NAME},USE_VERTEX_AI=true,GEMINI_MODEL=gemini-2.5-flash,EMBEDDING_MODEL=text-embedding-004,SEED_DEMO_DATA=true" \
+  --set-env-vars "APP_ENV=production,STORAGE_BACKEND=gcp,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=global,GCS_BUCKET_NAME=${BUCKET_NAME},USE_VERTEX_AI=true,GEMINI_MODEL=gemini-3.5-flash,EMBEDDING_MODEL=gemini-embedding-001,SEED_DEMO_DATA=true" \
   --set-secrets "TOKEN_PEPPER=TOKEN_PEPPER:latest"
 ```
 

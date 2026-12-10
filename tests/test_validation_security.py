@@ -32,15 +32,25 @@ def _client(rate_limit: int = 15, seed: bool = True) -> TestClient:
 
 
 def test_healthz_and_security_headers() -> None:
-    """Health endpoint returns 200 with all required security headers."""
+    """Health endpoint returns 200 with ai_mode and all required security headers."""
     with _client() as client:
         resp = client.get("/healthz")
         assert resp.status_code == 200
-        assert resp.json()["status"] == "ok"
+        body = resp.json()
+        assert body["status"] == "ok"
+        assert body["ai_mode"] == "fallback"
         assert resp.headers["Referrer-Policy"] == "no-referrer"
         assert resp.headers["X-Content-Type-Options"] == "nosniff"
         assert resp.headers["X-Frame-Options"] == "DENY"
         assert "default-src 'self'" in resp.headers["Content-Security-Policy"]
+
+        # Simulate active Gemini client -> ai_mode reports "gemini" until a call fails
+        client.app.state.container.gemini._client = object()  # type: ignore[union-attr]
+        client.app.state.container.gemini.last_call_failed = False  # type: ignore[union-attr]
+        assert client.get("/healthz").json()["ai_mode"] == "gemini"
+
+        client.app.state.container.gemini.last_call_failed = True  # type: ignore[union-attr]
+        assert client.get("/healthz").json()["ai_mode"] == "fallback"
 
 
 def test_upload_validation_bad_magic_bytes_oversize_and_found_requires_photo() -> None:

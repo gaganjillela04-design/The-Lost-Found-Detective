@@ -153,8 +153,10 @@ def test_json_formatter_redacts_tokens_and_query_strings() -> None:
 
 
 def test_settings_defaults_no_network_required() -> None:
-    """Settings default cleanly for local in-memory execution."""
+    """Settings default cleanly for local in-memory execution and updated Gemini models."""
     settings = Settings()
     assert settings.storage_backend == "memory"
-    assert settings.gemini_model
-    assert settings.embedding_model
+    assert settings.gemini_model == "gemini-3.5-flash"
+    assert settings.embedding_model == "gemini-embedding-001"
+    assert settings.embedding_dimensionality == 768
+    assert settings.google_cloud_location == "global"

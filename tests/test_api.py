@@ -1,5 +1,6 @@
 """Phase 6 tests: full API end-to-end flows, HTML claim flow, and mocked Gemini SDK calls."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from unittest.mock import MagicMock
@@ -316,8 +317,10 @@ def test_html_claim_and_pickup_pages_end_to_end() -> None:
         assert CampusLocation.LIBRARY.value in pickup_page.text
 
 
-def test_gemini_service_uses_structured_schema_and_handles_transient_failure() -> None:
-    """Mocked google-genai client verifies structured schema usage and graceful error fallback."""
+def test_gemini_service_uses_structured_schema_and_handles_transient_failure(
+    caplog: object,
+) -> None:
+    """Mocked google-genai client verifies 768-dim embedding, structured schema, and WARNING log."""
     service = GeminiService(Settings(gemini_api_key="", use_vertex_ai=False))
     mock_client = MagicMock()
 
@@ -347,13 +350,19 @@ def test_gemini_service_uses_structured_schema_and_handles_transient_failure() -
     assert pub.brand == "Fossil"
     assert priv.contents == ["metro card"]
     assert mock_client.models.generate_content.call_count == 1
+    assert service.last_call_failed is False
 
     emb, used_emb = service.compute_embedding("Brown Fossil wallet")
     assert used_emb is True
     assert emb == [0.5, 0.5, 0.5, 0.5]
+    embed_kwargs = mock_client.models.embed_content.call_args.kwargs
+    assert embed_kwargs["model"] == "gemini-embedding-001"
+    assert isinstance(embed_kwargs["contents"], str)
+    assert embed_kwargs["config"].output_dimensionality == 768
 
-    # Simulate transient Gemini outage -> graceful fallback without raising
+    # Simulate transient Gemini outage -> graceful fallback with WARNING log
     mock_client.models.generate_content.side_effect = RuntimeError("503 Service Unavailable")
+    caplog.set_level(logging.WARNING)  # type: ignore[attr-defined]
     questions, used_q_ai = service.generate_verification_questions(
         public_attributes=ExtractedPublicAttributes(
             category=ItemCategory.WALLET_PURSE,
@@ -363,5 +372,10 @@ def test_gemini_service_uses_structured_schema_and_handles_transient_failure() -
         private_notes="metro card",
     )
     assert used_q_ai is False
+    assert service.last_call_failed is True
     assert len(questions) == 3
     assert isinstance(questions[0], VerificationQuestion)
+    assert any(
+        rec.levelno == logging.WARNING and "fallback" in rec.message.lower()
+        for rec in caplog.records  # type: ignore[attr-defined]
+    )

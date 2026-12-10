@@ -136,6 +136,7 @@ class GeminiService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._client: genai.Client | None = None
+        self.last_call_failed: bool = False
         self._init_client()
 
     def _init_client(self) -> None:
@@ -175,7 +176,7 @@ class GeminiService:
         """Extract public/private attributes and ID sensitivity using Gemini or fallback."""
         if self._client is not None:
             try:
-                return self._extract_with_gemini(
+                result = self._extract_with_gemini(
                     report_type=report_type,
                     category=category,
                     description=description,
@@ -183,10 +184,19 @@ class GeminiService:
                     image_bytes=image_bytes,
                     image_mime_type=image_mime_type,
                 )
+                self.last_call_failed = False
+                return result
             except Exception as exc:
-                logger.error(
+                self.last_call_failed = True
+                logger.warning(
                     "Gemini intake extraction failed; using deterministic fallback",
-                    extra={"context": {"error_type": type(exc).__name__}},
+                    extra={
+                        "context": {
+                            "model": self._settings.gemini_model,
+                            "error_type": type(exc).__name__,
+                            "error": str(exc)[:200],
+                        }
+                    },
                 )
         return self._fallback_extract(
             report_type=report_type,
@@ -317,19 +327,30 @@ class GeminiService:
         return public, private, False
 
     def compute_embedding(self, text: str) -> tuple[list[float], bool]:
-        """Compute embedding once via Gemini EMBEDDING_MODEL or deterministic fallback."""
+        """Compute embedding once for one text using EMBEDDING_MODEL (768 dims) or fallback."""
         if self._client is not None:
             try:
                 response = self._client.models.embed_content(
                     model=self._settings.embedding_model,
                     contents=text,
+                    config=types.EmbedContentConfig(
+                        output_dimensionality=self._settings.embedding_dimensionality,
+                    ),
                 )
                 if response.embeddings and response.embeddings[0].values:
+                    self.last_call_failed = False
                     return list(response.embeddings[0].values), True
             except Exception as exc:
-                logger.error(
+                self.last_call_failed = True
+                logger.warning(
                     "Gemini embedding failed; using deterministic vector fallback",
-                    extra={"context": {"error_type": type(exc).__name__}},
+                    extra={
+                        "context": {
+                            "model": self._settings.embedding_model,
+                            "error_type": type(exc).__name__,
+                            "error": str(exc)[:200],
+                        }
+                    },
                 )
         return self._fallback_embedding(text), False
 
@@ -391,11 +412,19 @@ class GeminiService:
                     VerificationQuestion(index=i + 1, question=q.strip())
                     for i, q in enumerate(parsed.questions)
                 ]
+                self.last_call_failed = False
                 return questions, True
             except Exception as exc:
-                logger.error(
-                    "Gemini question generation failed; using fallback questions",
-                    extra={"context": {"error_type": type(exc).__name__}},
+                self.last_call_failed = True
+                logger.warning(
+                    "Gemini question generation failed; using deterministic fallback",
+                    extra={
+                        "context": {
+                            "model": self._settings.gemini_model,
+                            "error_type": type(exc).__name__,
+                            "error": str(exc)[:200],
+                        }
+                    },
                 )
 
         fallback = [
@@ -462,6 +491,7 @@ class GeminiService:
                     ),
                 )
                 parsed = VerificationEvalSchema.model_validate_json(response.text or "{}")
+                self.last_call_failed = False
                 return (
                     parsed.per_question_verdict,
                     parsed.overall_confidence,
@@ -469,9 +499,16 @@ class GeminiService:
                     True,
                 )
             except Exception as exc:
-                logger.error(
-                    "Gemini answer evaluation failed; using deterministic evaluator",
-                    extra={"context": {"error_type": type(exc).__name__}},
+                self.last_call_failed = True
+                logger.warning(
+                    "Gemini answer evaluation failed; using deterministic fallback",
+                    extra={
+                        "context": {
+                            "model": self._settings.gemini_model,
+                            "error_type": type(exc).__name__,
+                            "error": str(exc)[:200],
+                        }
+                    },
                 )
 
         # Deterministic keyword overlap fallback

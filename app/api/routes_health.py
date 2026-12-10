@@ -9,14 +9,13 @@ router = APIRouter(tags=["health"])
 
 @router.get("/healthz")
 def healthz(request: Request) -> dict[str, str]:
-    """Return service health and active backend/AI mode."""
+    """Return service health and actual AI mode ('gemini' or 'fallback')."""
     container = get_container(request)
-    if container.settings.use_vertex_ai and container.gemini.is_available:
-        ai_mode = "vertex_ai"
-    elif container.gemini.is_available:
-        ai_mode = "gemini_api_key"
-    else:
-        ai_mode = "deterministic_fallback"
+    ai_mode = (
+        "gemini"
+        if (container.gemini.is_available and not container.gemini.last_call_failed)
+        else "fallback"
+    )
     return {
         "status": "ok",
         "storage_backend": container.settings.storage_backend,
