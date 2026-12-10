@@ -3,6 +3,7 @@
 **An AI-powered multi-agent campus platform that autonomously connects lost-item reports with found-item submissions using image intelligence, semantic embeddings, ownership verification questions, notifications, and coordinated recovery.**
 
 - **Domain:** Campus Life | Automation | Image Intelligence | Multi-Agent Collaboration
+- **Live Vercel URL:** https://thelostfounddetective.vercel.app
 - **Live Cloud Run URL:** `https://lost-found-detective-<project-hash>-el.a.run.app` *(replace with deployed URL after running the Cloud Run command below)*
 
 ---
@@ -276,7 +277,7 @@ rm -f /tmp/vercel-sa.json
 3. Deploy and verify `/healthz`:
 
 ```bash
-curl -s https://<your-vercel-app>.vercel.app/healthz
+curl -s https://thelostfounddetective.vercel.app/healthz
 # Expected: {"status":"ok","deploy_target":"vercel","storage_backend":"gcp","ai_mode":"gemini"}
 ```
 

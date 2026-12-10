@@ -10,3 +10,5 @@ Instead of disconnected lost/found logs, five specialized Python/FastAPI agents 
 5. **Recovery Coordinator Agent** assigns the nearest staffed campus desk, issues a one-time pickup code, and enforces the recovery state machine.
 
 Powered by **Google Gemini** (`google-genai` via **Vertex AI**), **Cloud Firestore**, **Cloud Storage**, **Secret Manager**, **Cloud Logging**, and **Cloud Run**.
+
+Try it live: https://thelostfounddetective.vercel.app

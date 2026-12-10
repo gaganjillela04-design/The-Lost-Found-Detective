@@ -28,7 +28,7 @@
       </div>
       <h3>{{ n.title }}</h3>
       <p>{{ n.message }}</p>
-      <p class="timeline-meta">{{ n.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</p>
+      <p class="timeline-meta">{{ n.created_at | format_ist }}</p>
     </article>
     {% endfor %}
   </div>

@@ -64,7 +64,7 @@ def _build_seed_record(
         verification_facts=private_facts or [],
     )
     embed_text = f"{category.value} {' '.join(colours)} {brand or ''} {material or ''} {normalised}"
-    embedding = GeminiService._fallback_embedding(embed_text.strip())
+    embedding = GeminiService.fallback_embedding(embed_text.strip())
     log_entry = AgentLogEntry(
         timestamp=now,
         agent_name="Intake Agent",

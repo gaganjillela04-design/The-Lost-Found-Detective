@@ -1,7 +1,7 @@
 """Phase 5 tests: server-rendered HTML pages, accessibility attributes, and XSS escaping."""
 
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from io import BytesIO
 
@@ -10,6 +10,7 @@ from PIL import Image
 
 from app.config import Settings
 from app.main import create_app
+from app.services.gemini_client import GeminiService
 
 
 class AccessibilityHTMLChecker(HTMLParser):
@@ -153,3 +154,46 @@ def test_html_form_submission_escapes_xss_and_renders_management_flow() -> None:
         pickup = client.get(f"/reports/{item_id}/pickup?token={token}")
         assert pickup.status_code == 200
         _assert_accessible_html(pickup.text)
+
+
+def test_ui_displays_ist_while_storing_utc_and_public_fallback_embedding() -> None:
+    """UI formats timestamps in IST (Asia/Kolkata) while API/storage stay in UTC."""
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now_ist = datetime.now(ist) - timedelta(hours=1)
+    submitted_ist_str = now_ist.strftime("%Y-%m-%dT%H:%M")
+    expected_ist_display = now_ist.strftime("%Y-%m-%d %H:%M IST")
+
+    vec = GeminiService.fallback_embedding("blue steel water bottle")
+    assert len(vec) == 64
+
+    with _client() as client:
+        resp = client.post(
+            "/report/lost",
+            data={
+                "category": "Bottles",
+                "description": "Blue stainless steel bottle lost near Canteen.",
+                "private_notes": "Sticker inside cap",
+                "event_timestamp": submitted_ist_str,
+                "location": "Canteen",
+                "contact_name": "Ananya",
+                "contact_email": "ananya@campus.edu",
+            },
+        )
+        assert resp.status_code == 201
+        match = re.search(r"/reports/(rep-[a-f0-9]+)\?token=([A-Za-z0-9_-]+)", resp.text)
+        assert match is not None
+        item_id, token = match.group(1), match.group(2)
+
+        detail_html = client.get(f"/reports/{item_id}?token={token}").text
+        assert expected_ist_display in detail_html
+        assert "UTC" not in detail_html
+
+        browse_html = client.get("/browse").text
+        assert "IST" in browse_html
+
+        # Stored event_timestamp in JSON API remains UTC
+        api_item = client.get(f"/api/reports/{item_id}").json()
+        stored_ts = datetime.fromisoformat(api_item["event_timestamp"])
+        assert stored_ts.utcoffset() == timedelta(0)
+        expected_utc_dt = now_ist.replace(second=0, microsecond=0).astimezone(UTC)
+        assert abs((stored_ts - expected_utc_dt).total_seconds()) < 60

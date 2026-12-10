@@ -40,7 +40,7 @@
     {% for log in item.agent_logs %}
     <li>
       <strong>{{ log.agent_name }}</strong>
-      <div class="timeline-meta">{{ log.timestamp.strftime("%Y-%m-%d %H:%M UTC") }}</div>
+      <div class="timeline-meta">{{ log.timestamp | format_ist }}</div>
       <p>{{ log.summary }}</p>
     </li>
     {% endfor %}

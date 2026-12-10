@@ -59,7 +59,7 @@
     <div class="field">
       <label for="event_timestamp">Date and Time {{ "Lost" if report_type == "lost" else "Found" }}</label>
       <input id="event_timestamp" name="event_timestamp" type="datetime-local" required max="{{ max_timestamp }}" value="{{ form_data.get('event_timestamp', default_timestamp) }}" aria-describedby="event_timestamp-hint event_timestamp-error">
-      <span id="event_timestamp-hint" class="field-hint">Must not be in the future (UTC/local timestamp).</span>
+      <span id="event_timestamp-hint" class="field-hint">Must not be in the future (IST / Asia/Kolkata).</span>
       <span id="event_timestamp-error" class="field-error" aria-live="polite"></span>
     </div>
 

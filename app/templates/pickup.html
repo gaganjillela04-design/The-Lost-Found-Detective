@@ -31,6 +31,10 @@
       <dt>Current Item Status</dt>
       <dd>{{ item.status.value }}</dd>
     </div>
+    <div>
+      <dt>Scheduled At</dt>
+      <dd>{{ pickup_plan.scheduled_at | format_ist }}</dd>
+    </div>
   </dl>
 
   <p>{{ pickup_plan.location_instructions }}</p>

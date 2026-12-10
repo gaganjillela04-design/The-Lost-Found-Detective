@@ -56,7 +56,7 @@
       </div>
       <h3>{{ item.location.value }}</h3>
       <p>{{ item.public_attributes.normalised_description or item.description }}</p>
-      <p class="timeline-meta">Found: {{ item.event_timestamp.strftime("%Y-%m-%d %H:%M UTC") }}</p>
+      <p class="timeline-meta">Found: {{ item.event_timestamp | format_ist }}</p>
       {% if item.has_image and item.image_url %}
       <img class="item-thumb" src="{{ item.image_url }}" alt="{% if item.is_sensitive_id %}Blurred thumbnail of {{ item.category.value }} found at {{ item.location.value }}{% else %}Photo of {{ item.category.value }} found at {{ item.location.value }}{% endif %}">
       {% endif %}

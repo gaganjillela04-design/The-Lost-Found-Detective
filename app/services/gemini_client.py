@@ -354,10 +354,10 @@ class GeminiService:
                         }
                     },
                 )
-        return self._fallback_embedding(text), False
+        return self.fallback_embedding(text), False
 
     @staticmethod
-    def _fallback_embedding(text: str, dim: int = 64) -> list[float]:
+    def fallback_embedding(text: str, dim: int = 64) -> list[float]:
         """Deterministic hashed token/bigram embedding for offline similarity matching."""
         vec = [0.0] * dim
         tokens = re.findall(r"[a-z0-9]+", text.lower())

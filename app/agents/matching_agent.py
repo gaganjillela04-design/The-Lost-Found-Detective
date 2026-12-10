@@ -183,8 +183,8 @@ def compute_match_score(
     else:
         lost_desc = lost_item.public_attributes.normalised_description or lost_item.description
         found_desc = found_item.public_attributes.normalised_description or found_item.description
-        emb_a = GeminiService._fallback_embedding(lost_desc)
-        emb_b = GeminiService._fallback_embedding(found_desc)
+        emb_a = GeminiService.fallback_embedding(lost_desc)
+        emb_b = GeminiService.fallback_embedding(found_desc)
         emb_sim = cosine_similarity(emb_a, emb_b)
         embedding_source = "fallback_recomputed"
 

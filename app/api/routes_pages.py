@@ -1,9 +1,10 @@
 """Server-rendered Jinja2 HTML page routes."""
 
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import (
     APIRouter,
@@ -37,9 +38,22 @@ from app.models import (
 from app.services.image_service import ImageValidationError
 from app.services.security import verify_token
 
+try:
+    IST_TZ = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:
+    IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
+
+
+def format_ist(value: datetime) -> str:
+    """Format a stored UTC datetime in IST (Asia/Kolkata) for UI display."""
+    aware = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    return aware.astimezone(IST_TZ).strftime("%Y-%m-%d %H:%M IST")
+
+
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.autoescape = True
+templates.env.filters["format_ist"] = format_ist
 
 router = APIRouter(tags=["pages"])
 
@@ -87,7 +101,7 @@ def report_form_page(request: Request, report_type: str) -> HTMLResponse:
     """Render the lost or found submission form."""
     rt = _parse_report_type(report_type)
     container = get_container(request)
-    now_local = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M")
+    now_local = datetime.now(IST_TZ).strftime("%Y-%m-%dT%H:%M")
     return templates.TemplateResponse(
         request=request,
         name="report_form.html",
@@ -126,7 +140,7 @@ async def submit_report_page(
         limit=container.settings.rate_limit_reports_per_min,
     )
 
-    now_local = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M")
+    now_local = datetime.now(IST_TZ).strftime("%Y-%m-%dT%H:%M")
     form_data = {
         "category": category,
         "description": description,
@@ -140,6 +154,9 @@ async def submit_report_page(
 
     try:
         parsed_ts = datetime.fromisoformat(event_timestamp)
+        if parsed_ts.tzinfo is None:
+            parsed_ts = parsed_ts.replace(tzinfo=IST_TZ)
+        parsed_ts = parsed_ts.astimezone(UTC)
     except ValueError:
         errors.append("Invalid date and time format.")
         parsed_ts = datetime.now(UTC)
@@ -227,7 +244,7 @@ def browse_page(
     since_dt: datetime | None = None
     if since:
         try:
-            since_dt = datetime.fromisoformat(since).replace(tzinfo=UTC)
+            since_dt = datetime.fromisoformat(since).replace(tzinfo=IST_TZ).astimezone(UTC)
         except ValueError:
             since_dt = None
 
