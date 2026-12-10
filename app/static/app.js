@@ -3,6 +3,8 @@
 (function () {
   "use strict";
 
+  document.documentElement.classList.add("js");
+
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointerFineQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
   const isReducedMotion = () => reducedMotionQuery.matches;
@@ -28,7 +30,7 @@
     }, 3200);
   }
 
-  // 1. Theme Toggle (localStorage wrapped in try/catch; defaults to system preference or dark)
+  // 1. Theme Toggle (localStorage wrapped in try/catch; defaults to dark or saved preference)
   (function initTheme() {
     const root = document.documentElement;
     const toggle = document.getElementById("theme-toggle");
@@ -81,7 +83,100 @@
     }
   })();
 
-  // 2. Button Click Ripple (transform + opacity only)
+  // 2. Live IST Clock in Hero Mono Line
+  (function initIstClock() {
+    const clockEl = document.getElementById("live-ist-clock");
+    if (!clockEl) {
+      return;
+    }
+    function updateClock() {
+      if (document.hidden) {
+        return;
+      }
+      try {
+        const now = new Date();
+        const fmt = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
+        const parts = Object.fromEntries(
+          fmt.formatToParts(now).map(function (p) {
+            return [p.type, p.value];
+          })
+        );
+        clockEl.textContent =
+          parts.year + "-" + parts.month + "-" + parts.day + " " + parts.hour + ":" + parts.minute + " IST";
+      } catch {
+        // Keep static IST fallback text
+      }
+    }
+    updateClock();
+    window.setInterval(updateClock, 30000);
+  })();
+
+  // 3. Navbar Glass Scroll + Hero Drift + Opposite Card Parallax (rAF-throttled passive scroll)
+  (function initScrollMotion() {
+    const header = document.getElementById("site-header");
+    const heroDrift = document.querySelector("[data-hero-drift]");
+    const parallaxCards = Array.from(document.querySelectorAll("[data-parallax-card]"));
+    let scrollRaf = 0;
+
+    function updateOnScroll() {
+      scrollRaf = 0;
+      const y = window.scrollY || window.pageYOffset || 0;
+      if (header) {
+        header.classList.toggle("is-scrolled", y > 50);
+      }
+      if (isReducedMotion()) {
+        if (heroDrift) {
+          heroDrift.style.setProperty("--hero-shift", "0px");
+          heroDrift.style.setProperty("--hero-opacity", "1");
+        }
+        parallaxCards.forEach(function (card) {
+          card.style.setProperty("--card-parallax-y", "0px");
+        });
+        return;
+      }
+      if (heroDrift) {
+        const shift = Math.min(48, y * 0.16);
+        const opacity = Math.max(0.45, 1 - y / 560);
+        heroDrift.style.setProperty("--hero-shift", (-shift).toFixed(1) + "px");
+        heroDrift.style.setProperty("--hero-opacity", opacity.toFixed(3));
+      }
+      if (parallaxCards.length > 0 && window.innerWidth >= 768) {
+        const vh = window.innerHeight || 800;
+        parallaxCards.forEach(function (card) {
+          const dir = card.getAttribute("data-parallax-card") === "up" ? -1 : 1;
+          const rect = card.getBoundingClientRect();
+          const centerOffset = (rect.top + rect.height / 2 - vh / 2) / vh;
+          const delta = Math.max(-18, Math.min(18, centerOffset * 24 * dir));
+          card.style.setProperty("--card-parallax-y", delta.toFixed(1) + "px");
+        });
+      } else {
+        parallaxCards.forEach(function (card) {
+          card.style.setProperty("--card-parallax-y", "0px");
+        });
+      }
+    }
+
+    window.addEventListener(
+      "scroll",
+      function () {
+        if (!scrollRaf) {
+          scrollRaf = window.requestAnimationFrame(updateOnScroll);
+        }
+      },
+      { passive: true }
+    );
+    updateOnScroll();
+  })();
+
+  // 4. Button Click Ripple (transform + opacity only)
   document.addEventListener("click", function (evt) {
     if (isReducedMotion()) {
       return;
@@ -101,7 +196,7 @@
     }, 520);
   });
 
-  // 3. Hero Spotlight + Headline Word Reveal + Count-Up + Agent Node Sequence
+  // 5. Hero Spotlight + Headline Word Reveal + Count-Up + Agent Node Sequence
   (function initHomeEffects() {
     const hero = document.querySelector(".hero-spotlight");
     if (hero && pointerFineQuery.matches && !isReducedMotion()) {
@@ -205,7 +300,7 @@
     }
   })();
 
-  // 4. Scroll Reveal Sections & Cards
+  // 6. Scroll Reveal Sections & Cards
   (function initScrollReveal() {
     if (isReducedMotion() || typeof IntersectionObserver === "undefined") {
       return;
@@ -230,7 +325,7 @@
     });
   })();
 
-  // 5. Animated SVG Score Rings & Breakdown Bars
+  // 7. Animated SVG Score Rings & Breakdown Bars
   (function initScoreVisuals() {
     const circumference = 2 * Math.PI * 26;
     document.querySelectorAll("[data-score-ring]").forEach(function (wrap) {
@@ -264,7 +359,7 @@
     });
   })();
 
-  // 6. Drag-and-Drop Upload Zone + Client Image Resize (1600px, JPEG 0.85) + Scan Preview
+  // 8. Drag-and-Drop Upload Zone + Client Image Resize (1600px, JPEG 0.85) + Scan Preview
   const photoInput = document.getElementById("photo");
   const dropzone = document.getElementById("upload-dropzone");
   const previewContainer = document.getElementById("photo-preview-container");
@@ -426,7 +521,7 @@
     });
   }
 
-  // 7. Report Form Validation (shake on error) + Step-by-Step Agent Progress
+  // 9. Report Form Validation (shake on error) + Step-by-Step Agent Progress
   const reportForm = document.getElementById("report-form");
   if (reportForm) {
     reportForm.addEventListener("submit", function (event) {
@@ -482,7 +577,7 @@
     });
   }
 
-  // 8. Claim Question Card Stack (progressive enhancement; degrades to all 3 visible)
+  // 10. Claim Question Card Stack (progressive enhancement; degrades to all 3 visible)
   (function initQuestionStack() {
     const form = document.querySelector("[data-question-stack]");
     if (!form) {
@@ -556,7 +651,7 @@
     renderStack();
   })();
 
-  // 9. Short Light Confetti Burst on Verified Shield (< 1.5s, cleaned up)
+  // 11. Short Light Confetti Burst on Verified Shield (< 1.5s, cleaned up)
   (function initVerifiedConfetti() {
     const canvas = document.getElementById("verify-confetti");
     if (!canvas || isReducedMotion()) {
@@ -568,7 +663,7 @@
     }
     canvas.width = canvas.offsetWidth || 320;
     canvas.height = canvas.offsetHeight || 160;
-    const colors = ["#f5b041", "#4fd1c5", "#34d399", "#93c5fd"];
+    const colors = ["#ff4500", "#22d3ee", "#34d399", "#f5f5f5"];
     const pieces = Array.from({ length: 28 }, function (_, i) {
       return {
         x: canvas.width / 2,
@@ -603,7 +698,7 @@
     window.requestAnimationFrame(frame);
   })();
 
-  // 10. Flip-board Char Indexes + Copy Buttons + Browse Tilt/Filter
+  // 12. Flip-board Char Indexes + Copy Buttons + Browse Tilt/Filter
   document.querySelectorAll("[data-flip-code] .flip-char").forEach(function (ch, idx) {
     ch.style.setProperty("--char-idx", String(idx));
   });

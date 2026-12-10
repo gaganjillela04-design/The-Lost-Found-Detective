@@ -4,37 +4,111 @@
 {% block title %}The Lost &amp; Found Detective — Campus Multi-Agent Recovery{% endblock %}
 
 {% block content %}
-<section class="case-card hero-card hero-spotlight" aria-labelledby="hero-heading">
-  <div class="case-tab">
-    <span class="case-id">CASE DESK // CAMPUS INTELLIGENCE</span>
-    <span class="badge badge-cyan">5-Agent Pipeline Active</span>
+<section class="hero-stage hero-spotlight" aria-labelledby="hero-heading">
+  <div class="hero-glow" aria-hidden="true"></div>
+
+  <div class="hero-float hero-float-left" aria-hidden="true">
+    <svg width="136" height="136" viewBox="0 0 140 140" fill="none">
+      <circle cx="58" cy="58" r="38" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" opacity="0.55"/>
+      <circle cx="58" cy="58" r="27" stroke="currentColor" stroke-width="2.5"/>
+      <path d="M44 46 C49 38, 60 36, 68 41" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+      <path d="M86 86 L122 122" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="58" cy="58" r="7" fill="currentColor" opacity="0.35"/>
+    </svg>
   </div>
 
-  <div class="hero-header-row">
-    <div class="hero-copy">
-      <h1 id="hero-heading" data-reveal-words>The Lost &amp; Found Detective</h1>
-      <p class="lead">
-        An AI-powered Lost &amp; Found platform that connects lost-item reports with found-item
-        submissions by analysing <strong>images</strong>, <strong>descriptions</strong>,
-        <strong>timestamps</strong>, and <strong>locations</strong>&mdash;autonomously identifying
-        matches, verifying ownership through relevant questions, sending notifications, and
-        facilitating recovery through a coordinated multi-agent workflow.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="/report/lost">I lost something</a>
-        <a class="btn btn-secondary" href="/report/found">I found something</a>
-        <a class="btn btn-outline" href="/browse">Browse found items</a>
+  <div class="hero-float hero-float-right" aria-hidden="true">
+    <svg width="148" height="148" viewBox="0 0 150 150" fill="none">
+      <rect x="20" y="24" width="64" height="42" rx="8" stroke="currentColor" stroke-width="2.2" transform="rotate(-8 20 24)"/>
+      <circle cx="38" cy="44" r="7" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M52 38 H74 M52 47 H70" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="104" cy="56" r="14" stroke="currentColor" stroke-width="2.2"/>
+      <path d="M104 70 V116 M104 98 H115 M104 109 H112" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M36 92 C36 82, 52 82, 52 92 V114 C52 119, 44 121, 44 114 V98" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="44" cy="92" r="5" fill="currentColor" opacity="0.35"/>
+      <path d="M62 96 C62 86, 78 86, 78 96 V118 C78 123, 70 125, 70 118 V102" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div class="hero-parallax-content" data-hero-drift>
+    <p class="hero-mono">
+      <span class="case-id">CAMPUS CASE DESK</span>
+      <span aria-hidden="true">&middot;</span>
+      <span id="live-ist-clock">Live IST (Asia/Kolkata)</span>
+      <span aria-hidden="true">&middot;</span>
+      <span class="badge badge-cyan">5-Agent Pipeline Active</span>
+    </p>
+
+    <h1 id="hero-heading" class="hero-title">
+      <span class="hero-title-main" data-reveal-words>The Lost &amp; Found Detective.</span>
+      <span class="hero-accent-italic">Every item finds its way home.</span>
+    </h1>
+
+    <p class="lead hero-lead">
+      An AI-powered Lost &amp; Found platform that connects lost-item reports with found-item
+      submissions by analysing <strong>images</strong>, <strong>descriptions</strong>,
+      <strong>timestamps</strong>, and <strong>locations</strong>&mdash;autonomously identifying
+      matches, verifying ownership through relevant questions, sending notifications, and
+      facilitating recovery through a coordinated multi-agent workflow.
+    </p>
+
+    <div class="cta-row hero-cta-row">
+      <a class="btn btn-pill btn-pill-white" href="/report/lost">I lost something</a>
+      <a class="btn btn-pill btn-pill-glass" href="/report/found">I found something</a>
+      <a class="btn btn-pill btn-outline" href="/browse">Browse found items</a>
+    </div>
+  </div>
+</section>
+
+<section class="cta-cards-section reveal-section" aria-labelledby="triage-heading">
+  <h2 id="triage-heading" class="sr-only">Report Lost or Found Items</h2>
+  <div class="triage-grid">
+    <a class="triage-card triage-card-accent" href="/report/lost" data-parallax-card="up" data-reveal-card>
+      <div class="triage-card-top">
+        <span class="pill-num pill-num-dark">01</span>
+        <span class="triage-corner-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 17 17 7"></path>
+            <path d="M7 7h10v10"></path>
+          </svg>
+        </span>
       </div>
-    </div>
+      <h3>Lost something?</h3>
+      <p>File a lost report with descriptions, campus location, and time. Our Matching Agent immediately scans found items and alerts you.</p>
+      <span class="triage-action">Submit lost report &rarr;</span>
+    </a>
 
-    <div class="hero-emblem" aria-hidden="true">
-      <svg class="lens-sweep" width="84" height="84" viewBox="0 0 64 64" fill="none">
-        <circle cx="28" cy="28" r="18" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4"/>
-        <circle cx="28" cy="28" r="11" stroke="currentColor" stroke-width="2"/>
-        <path d="M41 41 L55 55" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
-      </svg>
-    </div>
+    <a class="triage-card triage-card-dark" href="/report/found" data-parallax-card="down" data-reveal-card>
+      <div class="triage-card-top">
+        <span class="pill-num">02</span>
+        <span class="triage-corner-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 17 17 7"></path>
+            <path d="M7 7h10v10"></path>
+          </svg>
+        </span>
+      </div>
+      <h3>Found something?</h3>
+      <p>Upload a photo and private clues. Sensitive IDs are blurred automatically and hidden details stay protected for ownership verification.</p>
+      <span class="triage-action">Submit found item &rarr;</span>
+    </a>
   </div>
+</section>
+
+<section class="mission-band reveal-section" aria-labelledby="mission-heading">
+  <h2 id="mission-heading" class="mission-statement">
+    Every lost item tells a story. <em>Our agents read it.</em>
+  </h2>
+  <p class="mission-sub">
+    Five specialised AI agents collaborate autonomously from intake to verified handoff&mdash;never exposing emails, tokens, or private clues.
+  </p>
+  <ul class="agent-strip" aria-label="Five coordinated agents">
+    <li class="agent-strip-item" data-reveal-card><span class="agent-dot" aria-hidden="true"></span>Intake</li>
+    <li class="agent-strip-item" data-reveal-card><span class="agent-dot" aria-hidden="true"></span>Matching</li>
+    <li class="agent-strip-item" data-reveal-card><span class="agent-dot" aria-hidden="true"></span>Verification</li>
+    <li class="agent-strip-item" data-reveal-card><span class="agent-dot" aria-hidden="true"></span>Notification</li>
+    <li class="agent-strip-item" data-reveal-card><span class="agent-dot" aria-hidden="true"></span>Recovery</li>
+  </ul>
 </section>
 
 <section class="reveal-section" aria-labelledby="stats-heading">
@@ -123,7 +197,7 @@
         </div>
       </div>
       <div class="cta-row">
-        <a class="btn btn-outline" href="/reports/{{ pair.found_item.id }}">Inspect Case File</a>
+        <a class="btn btn-pill btn-outline" href="/reports/{{ pair.found_item.id }}">Inspect Case File</a>
       </div>
     </article>
     {% endfor %}

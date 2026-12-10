@@ -6,13 +6,14 @@
   <title>{% block title %}The Lost &amp; Found Detective{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400;1,600&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
+  <div class="film-grain" aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
-  <header class="site-header">
+  <header class="site-header" id="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
         <svg class="brand-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -62,12 +63,23 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>
-        <strong>The Lost &amp; Found Detective</strong> &mdash; AI-powered multi-agent campus
-        platform analysing images, descriptions, timestamps, and locations for autonomous
-        matching, ownership verification, notifications, and recovery facilitation.
-      </p>
-      <p class="footer-meta">Campus Case Desk &middot; Times shown in IST (Asia/Kolkata)</p>
+      <p class="footer-wordmark" aria-hidden="true">LOST &amp; FOUND.</p>
+      <div class="footer-bottom">
+        <div class="footer-copy">
+          <p>
+            <strong>The Lost &amp; Found Detective</strong> &mdash; AI-powered multi-agent campus
+            platform analysing images, descriptions, timestamps, and locations for autonomous
+            matching, ownership verification, notifications, and recovery facilitation.
+          </p>
+          <p class="footer-meta">Campus Case Desk &middot; Times shown in IST (Asia/Kolkata)</p>
+        </div>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="/">Home</a>
+          <a href="/report/lost">Report Lost</a>
+          <a href="/report/found">Report Found</a>
+          <a href="/browse">Browse Archive</a>
+        </nav>
+      </div>
     </div>
   </footer>
 
