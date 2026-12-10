@@ -9,7 +9,7 @@ router = APIRouter(tags=["health"])
 
 @router.get("/healthz")
 def healthz(request: Request) -> dict[str, str]:
-    """Return service health and actual AI mode ('gemini' or 'fallback')."""
+    """Return service health, deploy target, and actual AI mode ('gemini' or 'fallback')."""
     container = get_container(request)
     ai_mode = (
         "gemini"
@@ -18,6 +18,7 @@ def healthz(request: Request) -> dict[str, str]:
     )
     return {
         "status": "ok",
+        "deploy_target": container.settings.deploy_target,
         "storage_backend": container.settings.storage_backend,
         "ai_mode": ai_mode,
     }

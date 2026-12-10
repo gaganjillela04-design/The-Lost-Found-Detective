@@ -86,6 +86,7 @@ def home_page(request: Request) -> HTMLResponse:
 def report_form_page(request: Request, report_type: str) -> HTMLResponse:
     """Render the lost or found submission form."""
     rt = _parse_report_type(report_type)
+    container = get_container(request)
     now_local = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M")
     return templates.TemplateResponse(
         request=request,
@@ -96,6 +97,7 @@ def report_form_page(request: Request, report_type: str) -> HTMLResponse:
             "locations": list(CampusLocation),
             "default_timestamp": now_local,
             "max_timestamp": now_local,
+            "max_upload_mb": container.settings.max_upload_mb,
             "form_data": {},
             "errors": [],
         },
@@ -165,7 +167,9 @@ async def submit_report_page(
     if not errors and photo is not None and photo.filename:
         image_bytes = await photo.read(container.settings.max_upload_bytes + 1)
         if len(image_bytes) > container.settings.max_upload_bytes:
-            errors.append("Image exceeds the 5 MB upload limit.")
+            errors.append(
+                f"Image exceeds the {container.settings.max_upload_mb} MB upload limit."
+            )
 
     if not errors and validated is not None:
         try:
@@ -201,6 +205,7 @@ async def submit_report_page(
             "locations": list(CampusLocation),
             "default_timestamp": now_local,
             "max_timestamp": now_local,
+            "max_upload_mb": container.settings.max_upload_mb,
             "form_data": form_data,
             "errors": errors,
         },

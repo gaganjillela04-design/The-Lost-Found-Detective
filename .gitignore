@@ -34,6 +34,9 @@ htmlcov/
 # Frontend / Node (never commit)
 node_modules/
 
+# Vercel local CLI state
+.vercel/
+
 # IDE / OS
 .vscode/
 .idea/

@@ -41,6 +41,32 @@ class InMemoryDataRepository(DataRepository):
             self._items[item.id] = item.model_copy(deep=True)
             return item.model_copy(deep=True)
 
+    def delete_item_and_related(self, item_id: str) -> bool:
+        with self._lock:
+            if item_id not in self._items:
+                return False
+            del self._items[item_id]
+            match_ids = [
+                mid
+                for mid, m in self._matches.items()
+                if m.lost_item_id == item_id or m.found_item_id == item_id
+            ]
+            for mid in match_ids:
+                del self._matches[mid]
+            claim_ids = [
+                cid
+                for cid, c in self._claims.items()
+                if c.lost_item_id == item_id or c.found_item_id == item_id
+            ]
+            for cid in claim_ids:
+                del self._claims[cid]
+            notif_ids = [
+                nid for nid, n in self._notifications.items() if n.item_id == item_id
+            ]
+            for nid in notif_ids:
+                del self._notifications[nid]
+            return True
+
     def list_items(
         self,
         *,
@@ -197,3 +223,7 @@ class InMemoryImageStorage(ImageStorage):
 
     def get_signed_url(self, key: str, expires_seconds: int = 300) -> str | None:
         return None
+
+    def delete_bytes(self, key: str) -> None:
+        with self._lock:
+            self._objects.pop(key, None)

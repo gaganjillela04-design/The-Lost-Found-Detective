@@ -31,6 +31,10 @@ class DataRepository(ABC):
         """Update an existing item record."""
 
     @abstractmethod
+    def delete_item_and_related(self, item_id: str) -> bool:
+        """Delete an item and any matches, claims, and notifications referencing it."""
+
+    @abstractmethod
     def list_items(
         self,
         *,
@@ -116,3 +120,7 @@ class ImageStorage(ABC):
     @abstractmethod
     def get_signed_url(self, key: str, expires_seconds: int = 300) -> str | None:
         """Return a short-lived signed URL if supported, else None."""
+
+    @abstractmethod
+    def delete_bytes(self, key: str) -> None:
+        """Delete stored bytes if present."""

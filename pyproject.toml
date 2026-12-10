@@ -7,7 +7,7 @@ name = "lost-found-detective"
 version = "1.0.0"
 description = "The Lost & Found Detective: AI-powered multi-agent lost and found platform"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115.0,<1.0.0",
     "uvicorn[standard]>=0.32.0,<1.0.0",
@@ -28,6 +28,9 @@ dev = [
     "httpx>=0.27.0,<1.0.0",
     "ruff>=0.8.0,<1.0.0",
 ]
+
+[tool.vercel]
+entrypoint = "app.main:app"
 
 [tool.setuptools.packages.find]
 include = ["app*"]

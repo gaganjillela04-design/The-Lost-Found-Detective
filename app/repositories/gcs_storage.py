@@ -1,6 +1,7 @@
 """Google Cloud Storage implementation of ImageStorage for private buckets."""
 
 from datetime import timedelta
+from typing import Any
 
 from google.cloud import storage
 
@@ -13,8 +14,13 @@ logger = get_logger(__name__)
 class GCSImageStorage(ImageStorage):
     """Stores images in a private GCS bucket and serves via backend or signed URLs."""
 
-    def __init__(self, bucket_name: str, project_id: str = "") -> None:
-        self._client = storage.Client(project=project_id or None)
+    def __init__(
+        self,
+        bucket_name: str,
+        project_id: str = "",
+        credentials: Any | None = None,
+    ) -> None:
+        self._client = storage.Client(project=project_id or None, credentials=credentials)
         self._bucket = self._client.bucket(bucket_name)
 
     def put_bytes(self, key: str, data: bytes, content_type: str) -> str:
@@ -45,3 +51,8 @@ class GCSImageStorage(ImageStorage):
                 extra={"context": {"reason": type(exc).__name__}},
             )
             return None
+
+    def delete_bytes(self, key: str) -> None:
+        blob = self._bucket.blob(key)
+        if blob.exists():
+            blob.delete()

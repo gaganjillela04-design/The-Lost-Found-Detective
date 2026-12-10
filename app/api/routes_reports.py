@@ -94,7 +94,7 @@ async def create_report(
         if len(image_bytes) > container.settings.max_upload_bytes:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail="Image exceeds the 5 MB upload limit.",
+                detail=f"Image exceeds the {container.settings.max_upload_mb} MB upload limit.",
             )
 
     try:
@@ -239,3 +239,19 @@ def get_report_notifications(
         notifications=notes,
         unread_count=unread,
     )
+
+
+@router.delete("/{item_id}", status_code=status.HTTP_200_OK)
+def delete_report(
+    item_id: str,
+    request: Request,
+    x_report_token: str | None = Header(default=None, alias="X-Report-Token"),
+) -> dict[str, str]:
+    """Delete an owner-authenticated report, its images, and related records."""
+    item = require_api_owner_item(item_id, request, x_report_token)
+    container = get_container(request)
+    for key in (item.image_key, item.blurred_image_key):
+        if key:
+            container.image_storage.delete_bytes(key)
+    container.repo.delete_item_and_related(item_id)
+    return {"status": "deleted", "item_id": item_id}

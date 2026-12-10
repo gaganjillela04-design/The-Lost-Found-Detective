@@ -21,6 +21,9 @@ REDACTED_KEYS = frozenset(
         "token_hash",
         "pickup_code",
         "private_details",
+        "google_service_account_json",
+        "vercel_oidc_token",
+        "x-vercel-oidc-token",
     }
 )
 

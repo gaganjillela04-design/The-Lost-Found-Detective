@@ -17,6 +17,11 @@ from app.api.routes_reports import router as reports_router
 from app.config import Settings, get_settings
 from app.logging_config import configure_logging, get_logger
 from app.repositories import create_repositories
+from app.services.gcp_auth import (
+    build_gcp_credentials,
+    reset_request_oidc_token,
+    set_request_oidc_token,
+)
 from app.services.gemini_client import GeminiService
 from app.services.security import SECURITY_HEADERS, InMemoryRateLimiter
 from app.services.seed_service import seed_demo_data_if_empty
@@ -32,8 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
-        repo, image_storage = create_repositories(cfg)
-        gemini = GeminiService(cfg)
+        credentials, cred_source = build_gcp_credentials(cfg)
+        repo, image_storage = create_repositories(cfg, credentials=credentials)
+        gemini = GeminiService(cfg, credentials=credentials)
         orchestrator = AgentOrchestrator(
             repo=repo,
             image_storage=image_storage,
@@ -54,7 +60,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Application started",
             extra={
                 "context": {
+                    "deploy_target": cfg.deploy_target,
                     "storage_backend": cfg.storage_backend,
+                    "credential_source": cred_source,
                     "gemini_available": gemini.is_available,
                 }
             },
@@ -71,7 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "X-Report-Token"],
     )
 
@@ -80,7 +88,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        response = await call_next(request)
+        oidc_ctx = set_request_oidc_token(request.headers.get("x-vercel-oidc-token"))
+        try:
+            response = await call_next(request)
+        finally:
+            reset_request_oidc_token(oidc_ctx)
         for header, value in SECURITY_HEADERS.items():
             response.headers[header] = value
         # Log request path only (never query strings or tokens)

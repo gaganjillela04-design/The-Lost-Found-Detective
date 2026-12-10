@@ -218,6 +218,66 @@ gcloud run deploy lost-found-detective \
 
 ---
 
+## Vercel Deployment (Secondary Target)
+
+The primary deployment remains **Google Cloud Run** (above). As a secondary serverless deployment, the repository is also configured for **Vercel** (`[tool.vercel] entrypoint = "app.main:app"` in [pyproject.toml](pyproject.toml), `.vercelignore`, client-side 1600 px JPEG resizing in [app/static/app.js](app/static/app.js), and configurable `MAX_UPLOAD_MB=4`).
+
+1. **Create the `lost-found-vercel` GCP Service Account (least-privilege):**
+
+```bash
+export VERCEL_SA="lost-found-vercel@${PROJECT_ID}.iam.gserviceaccount.com"
+
+gcloud iam service-accounts create lost-found-vercel \
+  --display-name="Lost and Found Detective Vercel SA"
+
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${VERCEL_SA}" \
+  --role="roles/datastore.user"
+
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${VERCEL_SA}" \
+  --role="roles/aiplatform.user"
+
+gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_NAME}" \
+  --member="serviceAccount:${VERCEL_SA}" \
+  --role="roles/storage.objectAdmin"
+```
+
+2. **Preferred Auth — Vercel OIDC + Google Cloud Workload Identity Federation:**
+
+```bash
+export PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
+export VERCEL_TEAM_SLUG="your-vercel-team-or-user-slug"
+
+gcloud iam workload-identity-pools create vercel-pool \
+  --location="global" \
+  --display-name="Vercel OIDC Pool"
+
+gcloud iam workload-identity-pools providers create-oidc vercel-provider \
+  --location="global" \
+  --workload-identity-pool="vercel-pool" \
+  --display-name="Vercel OIDC Provider" \
+  --issuer-uri="https://oidc.vercel.com/${VERCEL_TEAM_SLUG}" \
+  --allowed-audiences="https://vercel.com/${VERCEL_TEAM_SLUG}" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.environment=assertion.environment"
+
+gcloud iam service-accounts add-iam-policy-binding "${VERCEL_SA}" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/vercel-pool/*"
+```
+
+Set `GCP_WIF_AUDIENCE=//iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/vercel-pool/providers/vercel-provider` and `GCP_SERVICE_ACCOUNT_EMAIL=${VERCEL_SA}` in Vercel Production environment variables (or fall back to `GOOGLE_SERVICE_ACCOUNT_JSON` base64-encoded in an encrypted Vercel env var, loaded strictly in memory).
+
+3. **Vercel Production Environment Variables & Deploy:**
+   Set `APP_ENV=production`, `DEPLOY_TARGET=vercel`, `STORAGE_BACKEND=gcp`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION=global`, `GCS_BUCKET_NAME`, `USE_VERTEX_AI=true`, `GEMINI_MODEL=gemini-3.5-flash`, `EMBEDDING_MODEL=gemini-embedding-001`, `SEED_DEMO_DATA=true`, `MAX_UPLOAD_MB=4`, and `TOKEN_PEPPER` (same value as Cloud Run), then run:
+
+```bash
+vercel link
+vercel --prod
+```
+
+---
+
 ## Future Improvements
 
 - Pluggable email/SMS delivery via the existing `NotificationChannel` interface.

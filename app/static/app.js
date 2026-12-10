@@ -10,14 +10,69 @@
     }
   }
 
-  // Photo upload preview + accessible client-side validation
+  // Photo upload resize (max 1600 px, JPEG 0.85) + preview + accessible validation
   const photoInput = document.getElementById("photo");
   const previewContainer = document.getElementById("photo-preview-container");
   const previewImg = document.getElementById("photo-preview");
   const photoError = document.getElementById("photo-error");
 
+  function resizeImageForUpload(file, maxDim, quality) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () {
+        reject(new Error("Could not read image."));
+      };
+      reader.onload = function (evt) {
+        const img = new Image();
+        img.onerror = function () {
+          reject(new Error("Invalid image file."));
+        };
+        img.onload = function () {
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(file);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            function (blob) {
+              if (!blob) {
+                resolve(file);
+                return;
+              }
+              const baseName = file.name.replace(/\.[^.]+$/, "") || "upload";
+              const resizedFile = new File([blob], baseName + ".jpg", {
+                type: "image/jpeg",
+                lastModified: Date.now(),
+              });
+              resolve(resizedFile);
+            },
+            "image/jpeg",
+            quality
+          );
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   if (photoInput && previewImg && previewContainer) {
-    photoInput.addEventListener("change", function () {
+    photoInput.addEventListener("change", async function () {
       if (photoError) {
         photoError.textContent = "";
       }
@@ -30,7 +85,8 @@
         return;
       }
 
-      const maxBytes = 5 * 1024 * 1024;
+      const maxMb = Number(photoInput.getAttribute("data-max-upload-mb") || "5");
+      const maxBytes = maxMb * 1024 * 1024;
       const allowed = ["image/jpeg", "image/png", "image/webp"];
       if (!allowed.includes(file.type)) {
         if (photoError) {
@@ -42,25 +98,37 @@
         return;
       }
 
-      if (file.size > maxBytes) {
+      let readyFile = file;
+      try {
+        readyFile = await resizeImageForUpload(file, 1600, 0.85);
+        if (typeof DataTransfer !== "undefined" && readyFile !== file) {
+          const dt = new DataTransfer();
+          dt.items.add(readyFile);
+          photoInput.files = dt.files;
+        }
+      } catch {
+        readyFile = file;
+      }
+
+      if (readyFile.size > maxBytes) {
         if (photoError) {
-          photoError.textContent = "Image must be 5 MB or smaller.";
+          photoError.textContent = "Image must be " + maxMb + " MB or smaller.";
         }
         photoInput.setAttribute("aria-invalid", "true");
         previewContainer.hidden = true;
-        announce("Selected image exceeds the 5 MB size limit.");
+        announce("Selected image exceeds the " + maxMb + " MB size limit.");
         return;
       }
 
-      const reader = new FileReader();
-      reader.onload = function (evt) {
+      const previewReader = new FileReader();
+      previewReader.onload = function (evt) {
         if (evt.target && typeof evt.target.result === "string") {
           previewImg.src = evt.target.result;
           previewContainer.hidden = false;
-          announce("Image preview ready.");
+          announce("Image resized and preview ready.");
         }
       };
-      reader.readAsDataURL(file);
+      previewReader.readAsDataURL(readyFile);
     });
   }
 

@@ -133,8 +133,9 @@ class VerificationEvalSchema(BaseModel):
 class GeminiService:
     """Reusable Gemini client for multimodal intake, embeddings, and verification."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, credentials: Any | None = None) -> None:
         self._settings = settings
+        self._credentials = credentials
         self._client: genai.Client | None = None
         self.last_call_failed: bool = False
         self._init_client()
@@ -146,6 +147,7 @@ class GeminiService:
                     vertexai=True,
                     project=self._settings.google_cloud_project,
                     location=self._settings.google_cloud_location,
+                    credentials=self._credentials,
                 )
             elif self._settings.gemini_api_key and not self._settings.gemini_api_key.startswith(
                 "your-"

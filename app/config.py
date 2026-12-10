@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -142,6 +143,7 @@ class Settings(BaseSettings):
 
     app_name: str = "The Lost & Found Detective"
     app_env: str = "development"
+    deploy_target: Literal["cloudrun", "vercel"] = "cloudrun"
     log_level: str = "INFO"
     port: int = 8080
     cors_origins_raw: str = Field(
@@ -154,6 +156,9 @@ class Settings(BaseSettings):
     google_cloud_location: str = "global"
     firestore_database: str = "(default)"
     gcs_bucket_name: str = ""
+    gcp_wif_audience: str = ""
+    gcp_service_account_email: str = ""
+    google_service_account_json: str = ""
 
     use_vertex_ai: bool = False
     gemini_api_key: str = ""
@@ -165,13 +170,18 @@ class Settings(BaseSettings):
     rate_limit_reports_per_min: int = 15
     rate_limit_claims_per_min: int = 15
 
-    max_upload_bytes: int = 5 * 1024 * 1024  # 5 MB
+    max_upload_mb: int = Field(default=5, ge=1, le=20)
     match_threshold: float = 0.45
     max_time_window_days: int = 14
     max_distance_meters: float = 1500.0
     verification_confidence_threshold: float = 0.65
     max_claim_attempts: int = 3
     seed_demo_data: bool = True
+
+    @property
+    def max_upload_bytes(self) -> int:
+        """Maximum allowed upload payload size in bytes."""
+        return self.max_upload_mb * 1024 * 1024
 
     @property
     def cors_origins(self) -> list[str]:

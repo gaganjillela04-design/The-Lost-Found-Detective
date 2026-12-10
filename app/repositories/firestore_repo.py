@@ -26,8 +26,17 @@ class FirestoreDataRepository(DataRepository):
     CLAIMS_COLLECTION = "claims"
     NOTIFICATIONS_COLLECTION = "notifications"
 
-    def __init__(self, project_id: str, database: str = "(default)") -> None:
-        self._client = firestore.Client(project=project_id or None, database=database)
+    def __init__(
+        self,
+        project_id: str,
+        database: str = "(default)",
+        credentials: Any | None = None,
+    ) -> None:
+        self._client = firestore.Client(
+            project=project_id or None,
+            database=database,
+            credentials=credentials,
+        )
 
     @staticmethod
     def _serialize(model: Any) -> dict[str, Any]:
@@ -46,6 +55,32 @@ class FirestoreDataRepository(DataRepository):
     def update_item(self, item: ItemRecord) -> ItemRecord:
         self._client.collection(self.ITEMS_COLLECTION).document(item.id).set(self._serialize(item))
         return item
+
+    def delete_item_and_related(self, item_id: str) -> bool:
+        doc_ref = self._client.collection(self.ITEMS_COLLECTION).document(item_id)
+        if not doc_ref.get().exists:
+            return False
+        for field in ("lost_item_id", "found_item_id"):
+            for m in (
+                self._client.collection(self.MATCHES_COLLECTION)
+                .where(field, "==", item_id)
+                .stream()
+            ):
+                m.reference.delete()
+            for c in (
+                self._client.collection(self.CLAIMS_COLLECTION)
+                .where(field, "==", item_id)
+                .stream()
+            ):
+                c.reference.delete()
+        for n in (
+            self._client.collection(self.NOTIFICATIONS_COLLECTION)
+            .where("item_id", "==", item_id)
+            .stream()
+        ):
+            n.reference.delete()
+        doc_ref.delete()
+        return True
 
     def list_items(
         self,

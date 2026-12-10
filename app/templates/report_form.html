@@ -77,8 +77,8 @@
       <label for="photo">
         Item Photo {% if report_type == "found" %}(Required){% else %}(Optional){% endif %}
       </label>
-      <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" {% if report_type == "found" %}required{% endif %} aria-describedby="photo-hint photo-error">
-      <span id="photo-hint" class="field-hint">JPEG, PNG, or WebP up to 5 MB. EXIF/GPS metadata is stripped automatically; ID cards are blurred publicly.</span>
+      <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-max-upload-mb="{{ max_upload_mb }}" {% if report_type == "found" %}required{% endif %} aria-describedby="photo-hint photo-error">
+      <span id="photo-hint" class="field-hint">JPEG, PNG, or WebP up to {{ max_upload_mb }} MB. Large photos are resized in-browser before upload; EXIF/GPS metadata is stripped and ID cards are blurred publicly.</span>
       <span id="photo-error" class="field-error" aria-live="polite"></span>
       <div id="photo-preview-container" class="preview-box" hidden>
         <img id="photo-preview" class="item-thumb" src="" alt="Preview of selected item photo">
