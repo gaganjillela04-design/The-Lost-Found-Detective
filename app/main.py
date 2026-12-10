@@ -1,0 +1,107 @@
+"""FastAPI application factory, lifespan wiring, security headers, and logging."""
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.agents.orchestrator import AgentOrchestrator
+from app.api.dependencies import AppContainer
+from app.api.routes_claims import router as claims_router
+from app.api.routes_health import router as health_router
+from app.api.routes_reports import router as reports_router
+from app.config import Settings, get_settings
+from app.logging_config import configure_logging, get_logger
+from app.repositories import create_repositories
+from app.services.gemini_client import GeminiService
+from app.services.security import SECURITY_HEADERS, InMemoryRateLimiter
+from app.services.seed_service import seed_demo_data_if_empty
+
+logger = get_logger(__name__)
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build and configure the FastAPI application."""
+    cfg = settings or get_settings()
+    configure_logging(cfg.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
+        repo, image_storage = create_repositories(cfg)
+        gemini = GeminiService(cfg)
+        orchestrator = AgentOrchestrator(
+            repo=repo,
+            image_storage=image_storage,
+            gemini=gemini,
+            settings=cfg,
+        )
+        app_instance.state.container = AppContainer(
+            settings=cfg,
+            repo=repo,
+            image_storage=image_storage,
+            gemini=gemini,
+            orchestrator=orchestrator,
+            rate_limiter=InMemoryRateLimiter(window_seconds=60),
+        )
+        if cfg.seed_demo_data:
+            seed_demo_data_if_empty(repo, orchestrator)
+        logger.info(
+            "Application started",
+            extra={
+                "context": {
+                    "storage_backend": cfg.storage_backend,
+                    "gemini_available": gemini.is_available,
+                }
+            },
+        )
+        yield
+
+    app = FastAPI(
+        title=cfg.app_name,
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-Report-Token"],
+    )
+
+    @app.middleware("http")
+    async def add_security_headers_and_log(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        response = await call_next(request)
+        for header, value in SECURITY_HEADERS.items():
+            response.headers[header] = value
+        # Log request path only (never query strings or tokens)
+        logger.info(
+            "HTTP request handled",
+            extra={
+                "context": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": response.status_code,
+                }
+            },
+        )
+        return response
+
+    if STATIC_DIR.exists():
+        app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    app.include_router(health_router)
+    app.include_router(reports_router)
+    app.include_router(claims_router)
+    return app
+
+
+app = create_app()
