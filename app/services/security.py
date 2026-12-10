@@ -13,7 +13,8 @@ SECURITY_HEADERS: dict[str, str] = {
     "Content-Security-Policy": (
         "default-src 'self'; "
         "img-src 'self' data: https://storage.googleapis.com; "
-        "style-src 'self'; "
+        "style-src 'self' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self'; "
         "object-src 'none'; "
         "base-uri 'self'; "

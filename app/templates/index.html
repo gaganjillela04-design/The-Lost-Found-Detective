@@ -4,76 +4,127 @@
 {% block title %}The Lost &amp; Found Detective — Campus Multi-Agent Recovery{% endblock %}
 
 {% block content %}
-<section class="card hero-card" aria-labelledby="hero-heading">
-  <h1 id="hero-heading">The Lost &amp; Found Detective</h1>
-  <p class="lead">
-    An AI-powered Lost &amp; Found platform that connects lost-item reports with found-item
-    submissions by analysing <strong>images</strong>, <strong>descriptions</strong>,
-    <strong>timestamps</strong>, and <strong>locations</strong>—autonomously identifying matches,
-    verifying ownership through relevant questions, sending notifications, and facilitating
-    recovery through a coordinated multi-agent workflow.
-  </p>
-  <div class="cta-row">
-    <a class="btn btn-primary" href="/report/lost">I lost something</a>
-    <a class="btn btn-secondary" href="/report/found">I found something</a>
-    <a class="btn btn-outline" href="/browse">Browse found items</a>
+<section class="case-card hero-card hero-spotlight" aria-labelledby="hero-heading">
+  <div class="case-tab">
+    <span class="case-id">CASE DESK // CAMPUS INTELLIGENCE</span>
+    <span class="badge badge-cyan">5-Agent Pipeline Active</span>
+  </div>
+
+  <div class="hero-header-row">
+    <div class="hero-copy">
+      <h1 id="hero-heading" data-reveal-words>The Lost &amp; Found Detective</h1>
+      <p class="lead">
+        An AI-powered Lost &amp; Found platform that connects lost-item reports with found-item
+        submissions by analysing <strong>images</strong>, <strong>descriptions</strong>,
+        <strong>timestamps</strong>, and <strong>locations</strong>&mdash;autonomously identifying
+        matches, verifying ownership through relevant questions, sending notifications, and
+        facilitating recovery through a coordinated multi-agent workflow.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/report/lost">I lost something</a>
+        <a class="btn btn-secondary" href="/report/found">I found something</a>
+        <a class="btn btn-outline" href="/browse">Browse found items</a>
+      </div>
+    </div>
+
+    <div class="hero-emblem" aria-hidden="true">
+      <svg class="lens-sweep" width="84" height="84" viewBox="0 0 64 64" fill="none">
+        <circle cx="28" cy="28" r="18" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <circle cx="28" cy="28" r="11" stroke="currentColor" stroke-width="2"/>
+        <path d="M41 41 L55 55" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </div>
   </div>
 </section>
 
-<section aria-labelledby="stats-heading">
+<section class="reveal-section" aria-labelledby="stats-heading">
   <h2 id="stats-heading">Live Campus Recovery Stats</h2>
   <div class="stats-grid">
-    <div class="stat-box">
-      <span class="stat-value">{{ stats.open_reports }}</span>
+    <div class="case-card stat-box" data-reveal-card>
+      <span class="case-id">OPEN DOCKETS</span>
+      <span class="stat-value" data-countup="{{ stats.open_reports }}">{{ stats.open_reports }}</span>
       <span class="stat-label">Open Reports</span>
     </div>
-    <div class="stat-box">
-      <span class="stat-value">{{ stats.matches_made }}</span>
+    <div class="case-card stat-box" data-reveal-card>
+      <span class="case-id">AI CORRELATIONS</span>
+      <span class="stat-value" data-countup="{{ stats.matches_made }}">{{ stats.matches_made }}</span>
       <span class="stat-label">Autonomous Matches Made</span>
     </div>
-    <div class="stat-box">
-      <span class="stat-value">{{ stats.items_returned }}</span>
+    <div class="case-card stat-box" data-reveal-card>
+      <span class="case-id">CLOSED &amp; RETURNED</span>
+      <span class="stat-value" data-countup="{{ stats.items_returned }}">{{ stats.items_returned }}</span>
       <span class="stat-label">Items Returned</span>
     </div>
   </div>
 </section>
 
-<section aria-labelledby="agents-heading">
+<section class="reveal-section workflow-section" aria-labelledby="agents-heading">
   <h2 id="agents-heading">Coordinated Multi-Agent Workflow</h2>
-  <div class="agent-grid">
-    <article class="card">
-      <h3>1. Intake Agent</h3>
+
+  <div class="workflow-track" aria-hidden="true">
+    <svg class="workflow-svg" viewBox="0 0 1000 36" preserveAspectRatio="none">
+      <path class="workflow-path-bg" d="M 40 18 L 960 18" />
+      <path class="workflow-path-draw" d="M 40 18 L 960 18" />
+      <circle class="workflow-pulse-dot" cx="40" cy="18" r="6" />
+    </svg>
+  </div>
+
+  <div class="agent-grid" data-agent-sequence>
+    <article class="case-card agent-node" data-agent-step="0" data-reveal-card>
+      <span class="case-id">AGENT 01</span>
+      <h3>Intake Agent</h3>
       <p>Analyses photos and descriptions with Gemini, splits public attributes from private verification details, blurs personal ID cards, and computes embeddings once.</p>
     </article>
-    <article class="card">
-      <h3>2. Matching Agent</h3>
-      <p>Runs automatically on every new submission—pre-filtering by category, 14-day time window, and campus haversine distance before scoring and ranking matches.</p>
+    <article class="case-card agent-node" data-agent-step="1" data-reveal-card>
+      <span class="case-id">AGENT 02</span>
+      <h3>Matching Agent</h3>
+      <p>Runs automatically on every new submission&mdash;pre-filtering by category, 14-day time window, and campus haversine distance before scoring and ranking matches.</p>
     </article>
-    <article class="card">
-      <h3>3. Verification Agent</h3>
+    <article class="case-card agent-node" data-agent-step="2" data-reveal-card>
+      <span class="case-id">AGENT 03</span>
+      <h3>Verification Agent</h3>
       <p>Generates 3 non-leaking ownership verification questions from private found-item details and evaluates answers with a 3-attempt security lock.</p>
     </article>
-    <article class="card">
-      <h3>4. Notification Agent</h3>
+    <article class="case-card agent-node" data-agent-step="3" data-reveal-card>
+      <span class="case-id">AGENT 04</span>
+      <h3>Notification Agent</h3>
       <p>Sends in-app notifications to both parties for matches, verification questions, approvals, pickup plans, and completed returns.</p>
     </article>
-    <article class="card">
-      <h3>5. Recovery Coordinator Agent</h3>
+    <article class="case-card agent-node" data-agent-step="4" data-reveal-card>
+      <span class="case-id">AGENT 05</span>
+      <h3>Recovery Coordinator Agent</h3>
       <p>Schedules pickup at the Campus Security Desk or nearest staffed location with a one-time pickup code and strict lifecycle state enforcement.</p>
     </article>
   </div>
 </section>
 
 {% if recent_matches %}
-<section aria-labelledby="recent-matches-heading">
+<section class="reveal-section" aria-labelledby="recent-matches-heading">
   <h2 id="recent-matches-heading">Recent Autonomous Matches</h2>
   <div class="card-grid">
     {% for pair in recent_matches %}
-    <article class="card">
-      <span class="badge badge-score">{{ (pair.match.score * 100) | round(0) | int }}% Match</span>
-      <h3>{{ pair.found_item.category.value }} &mdash; {{ pair.found_item.location.value }}</h3>
-      <p>{{ pair.match.explanation }}</p>
-      <p><a href="/reports/{{ pair.found_item.id }}">Inspect public found report</a></p>
+    {% set pct = (pair.match.score * 100) | round(0) | int %}
+    <article class="case-card match-preview-card" data-reveal-card>
+      <div class="case-tab">
+        <span class="case-id">CASE #{{ pair.found_item.id }}</span>
+        <span class="badge {% if pct >= 70 %}badge-verified{% else %}badge-score{% endif %}">{{ pct }}% Match</span>
+      </div>
+      <div class="match-card-header">
+        <div class="score-ring-wrap" data-score-ring="{{ pct }}" aria-hidden="true">
+          <svg class="score-ring-svg" viewBox="0 0 64 64" width="60" height="60">
+            <circle class="score-ring-bg" cx="32" cy="32" r="26"></circle>
+            <circle class="score-ring-fg {% if pct >= 70 %}ring-green{% else %}ring-amber{% endif %}" cx="32" cy="32" r="26"></circle>
+          </svg>
+          <span class="score-ring-label">{{ pct }}%</span>
+        </div>
+        <div>
+          <h3>{{ pair.found_item.category.value }} &mdash; {{ pair.found_item.location.value }}</h3>
+          <p class="field-hint">{{ pair.match.explanation }}</p>
+        </div>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-outline" href="/reports/{{ pair.found_item.id }}">Inspect Case File</a>
+      </div>
     </article>
     {% endfor %}
   </div>

@@ -4,7 +4,12 @@
 {% block title %}Recovery &amp; Pickup Plan — The Lost &amp; Found Detective{% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="pickup-heading">
+<section class="case-card" aria-labelledby="pickup-heading">
+  <div class="case-tab">
+    <span class="case-id">CASE #{{ item.id }}</span>
+    <span class="badge badge-verified">Recovery Desk</span>
+  </div>
+
   <h1 id="pickup-heading">Recovery Facilitation &amp; Pickup Plan</h1>
   <p class="lead">
     Coordinated by the Recovery Coordinator Agent after successful ownership verification.
@@ -16,7 +21,26 @@
   </div>
 
   <p><strong>One-Time Pickup Code (share only at the pickup desk):</strong></p>
-  <div class="pickup-code-box">{{ pickup_plan.pickup_code }}</div>
+  <div class="pickup-board-row">
+    <div
+      id="pickup-code-value"
+      class="pickup-code-board"
+      data-flip-code="{{ pickup_plan.pickup_code }}"
+      aria-label="Pickup code {{ pickup_plan.pickup_code }}"
+    >
+      {% for ch in pickup_plan.pickup_code %}
+      <span class="flip-char" aria-hidden="true">{{ ch }}</span>
+      {% endfor %}
+    </div>
+    <button
+      id="copy-pickup-code"
+      class="btn btn-secondary"
+      type="button"
+      data-copy-code="{{ pickup_plan.pickup_code }}"
+    >
+      Copy Pickup Code
+    </button>
+  </div>
 
   <dl class="meta-list">
     <div>

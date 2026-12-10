@@ -4,13 +4,16 @@
 {% block title %}{{ item.category.value }} Report — The Lost &amp; Found Detective{% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="detail-heading">
-  <div class="cta-row">
-    <span class="badge {% if item.report_type.value == 'lost' %}badge-lost{% else %}badge-found{% endif %}">{{ item.report_type.value }}</span>
-    <span class="badge">Status: {{ item.status.value }}</span>
-    {% if is_owner %}
-    <span class="badge badge-score">Owner Management Mode</span>
-    {% endif %}
+<section class="case-card" aria-labelledby="detail-heading">
+  <div class="case-tab">
+    <span class="case-id">CASE #{{ item.id }}</span>
+    <div class="badge-group">
+      <span class="badge {% if item.report_type.value == 'lost' %}badge-lost{% else %}badge-found{% endif %}">{{ item.report_type.value }}</span>
+      <span class="badge">Status: {{ item.status.value }}</span>
+      {% if is_owner %}
+      <span class="badge badge-cyan">Owner Management Mode</span>
+      {% endif %}
+    </div>
   </div>
 
   <h1 id="detail-heading">{{ item.category.value }} at {{ item.location.value }}</h1>
@@ -71,22 +74,71 @@
   {% endif %}
 </section>
 
-<section class="card" aria-labelledby="matches-heading">
+<section class="case-card reveal-section" aria-labelledby="matches-heading">
+  <div class="case-tab">
+    <span class="case-id">MATCH CORRELATIONS</span>
+    <span class="badge badge-cyan">{{ matches | length }} Found</span>
+  </div>
+
   <h2 id="matches-heading">Autonomous Matches ({{ matches | length }})</h2>
   {% if matches %}
   <div class="card-grid">
     {% for m in matches %}
-    <article class="card">
-      <span class="badge badge-score">{{ (m.score * 100) | round(0) | int }}% Match Score</span>
-      <h3>{{ m.counterpart_category.value }} &mdash; {{ m.counterpart_location.value }}</h3>
-      <p>{{ m.counterpart_description }}</p>
+    {% set pct = (m.score * 100) | round(0) | int %}
+    {% set emb_pct = (m.breakdown.embedding_similarity * 100) | round(0) | int %}
+    {% set attr_pct = (m.breakdown.attribute_overlap * 100) | round(0) | int %}
+    {% set time_pct = (m.breakdown.time_proximity * 100) | round(0) | int %}
+    {% set loc_pct = (m.breakdown.location_proximity * 100) | round(0) | int %}
+    <article class="case-card match-detail-card" data-reveal-card>
+      <div class="case-tab">
+        <span class="case-id">CASE #{{ m.counterpart_id }}</span>
+        <span class="badge {% if pct >= 70 %}badge-verified{% else %}badge-score{% endif %}">{{ pct }}% Match Score</span>
+      </div>
+
+      <div class="match-card-header">
+        <div class="score-ring-wrap" data-score-ring="{{ pct }}" aria-hidden="true">
+          <svg class="score-ring-svg" viewBox="0 0 64 64" width="64" height="64">
+            <circle class="score-ring-bg" cx="32" cy="32" r="26"></circle>
+            <circle class="score-ring-fg {% if pct >= 70 %}ring-green{% else %}ring-amber{% endif %}" cx="32" cy="32" r="26"></circle>
+          </svg>
+          <span class="score-ring-label">{{ pct }}%</span>
+        </div>
+        <div>
+          <h3>{{ m.counterpart_category.value }} &mdash; {{ m.counterpart_location.value }}</h3>
+          <p>{{ m.counterpart_description }}</p>
+        </div>
+      </div>
+
       <p><strong>Why it matched:</strong> {{ m.explanation }}</p>
-      <p class="field-hint">
-        Embedding: {{ (m.breakdown.embedding_similarity * 100) | round(0) | int }}% ({{ m.breakdown.embedding_source }}) &middot;
-        Attributes: {{ (m.breakdown.attribute_overlap * 100) | round(0) | int }}% &middot;
-        Time: {{ (m.breakdown.time_proximity * 100) | round(0) | int }}% &middot;
-        Location: {{ (m.breakdown.location_proximity * 100) | round(0) | int }}%
-      </p>
+      <ul class="reason-chips" aria-label="Match reasons">
+        {% for reason in m.explanation.split(";") %}
+        <li class="reason-chip">{{ reason.strip() }}</li>
+        {% endfor %}
+      </ul>
+
+      <div class="breakdown-bars">
+        <div class="bar-row">
+          <span class="bar-label">Embedding ({{ m.breakdown.embedding_source }})</span>
+          <span class="bar-track" aria-hidden="true"><span class="bar-fill" data-bar-value="{{ m.breakdown.embedding_similarity | round(3) }}"></span></span>
+          <span class="bar-val">{{ emb_pct }}%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Attributes</span>
+          <span class="bar-track" aria-hidden="true"><span class="bar-fill" data-bar-value="{{ m.breakdown.attribute_overlap | round(3) }}"></span></span>
+          <span class="bar-val">{{ attr_pct }}%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Time Proximity</span>
+          <span class="bar-track" aria-hidden="true"><span class="bar-fill" data-bar-value="{{ m.breakdown.time_proximity | round(3) }}"></span></span>
+          <span class="bar-val">{{ time_pct }}%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Location Proximity</span>
+          <span class="bar-track" aria-hidden="true"><span class="bar-fill" data-bar-value="{{ m.breakdown.location_proximity | round(3) }}"></span></span>
+          <span class="bar-val">{{ loc_pct }}%</span>
+        </div>
+      </div>
+
       {% if m.counterpart_image_url %}
       <img class="item-thumb" src="{{ m.counterpart_image_url }}" alt="Matched {{ m.counterpart_category.value }} thumbnail">
       {% endif %}
@@ -104,11 +156,29 @@
   {% endif %}
 </section>
 
-<section class="card" aria-labelledby="timeline-heading">
+<section class="case-card reveal-section" aria-labelledby="timeline-heading">
+  <div class="case-tab">
+    <span class="case-id">CHAIN OF CUSTODY</span>
+    <span class="badge badge-cyan">{{ item.agent_logs | length }} Event(s)</span>
+  </div>
+
   <h2 id="timeline-heading">Agent Activity Log</h2>
-  <ol class="timeline" aria-live="polite">
+  <ol class="timeline timeline-draw" aria-live="polite">
     {% for log in item.agent_logs %}
-    <li>
+    <li class="timeline-item">
+      <span class="timeline-agent-badge" aria-hidden="true">
+        {% if "Intake" in log.agent_name %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+        {% elif "Matching" in log.agent_name %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        {% elif "Verification" in log.agent_name %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        {% elif "Notification" in log.agent_name %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        {% else %}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        {% endif %}
+      </span>
       <strong>{{ log.agent_name }}</strong>
       <div class="timeline-meta">{{ log.timestamp | format_ist }} &middot; {{ log.action }}</div>
       <p>{{ log.summary }}</p>

@@ -4,7 +4,12 @@
 {% block title %}Notifications — The Lost &amp; Found Detective{% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="notif-heading">
+<section class="case-card" aria-labelledby="notif-heading">
+  <div class="case-tab">
+    <span class="case-id">CASE #{{ item.id }}</span>
+    <span class="badge badge-cyan">Dispatch Alerts</span>
+  </div>
+
   <h1 id="notif-heading">Notifications for Report {{ item.category.value }}</h1>
   <p class="lead">Updates dispatched by the Notification Agent for your private management link.</p>
 
@@ -16,15 +21,18 @@
   </div>
 </section>
 
-<section aria-labelledby="notif-list-heading">
+<section class="reveal-section" aria-labelledby="notif-list-heading">
   <h2 id="notif-list-heading">Activity Alerts ({{ notifications | length }})</h2>
   {% if notifications %}
   <div class="form-grid" aria-live="polite">
     {% for n in notifications %}
-    <article class="card">
-      <div class="cta-row">
-        <span class="badge">{{ n.notification_type.value }}</span>
-        {% if not n.read %}<span class="badge badge-score">New</span>{% endif %}
+    <article class="case-card" data-reveal-card>
+      <div class="case-tab">
+        <span class="case-id">ALERT // {{ n.notification_type.value | upper }}</span>
+        <div class="badge-group">
+          <span class="badge">{{ n.notification_type.value }}</span>
+          {% if not n.read %}<span class="badge badge-cyan">New</span>{% endif %}
+        </div>
       </div>
       <h3>{{ n.title }}</h3>
       <p>{{ n.message }}</p>
@@ -33,7 +41,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="card">
+  <div class="case-card">
     <p>No notifications yet. You will be alerted here when matches or recovery updates occur.</p>
   </div>
   {% endif %}

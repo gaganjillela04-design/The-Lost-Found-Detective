@@ -4,7 +4,12 @@
 {% block title %}Report {{ "Lost" if report_type == "lost" else "Found" }} Item — The Lost &amp; Found Detective{% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="form-heading">
+<section class="case-card" aria-labelledby="form-heading">
+  <div class="case-tab">
+    <span class="case-id">NEW CASE INTAKE // {{ "LOST REPORT" if report_type == "lost" else "FOUND SUBMISSION" }}</span>
+    <span class="badge {% if report_type == 'lost' %}badge-lost{% else %}badge-found{% endif %}">{{ report_type }}</span>
+  </div>
+
   <h1 id="form-heading">
     {% if report_type == "lost" %}I Lost Something — Submit Lost Report{% else %}I Found Something — Submit Found Submission{% endif %}
   </h1>
@@ -14,7 +19,7 @@
   </p>
 
   {% if errors %}
-  <div class="alert alert-error" role="alert">
+  <div class="alert alert-error field-shake" role="alert">
     <strong>Please correct the following:</strong>
     <ul>
       {% for err in errors %}
@@ -38,7 +43,7 @@
     <div class="field">
       <label for="description">Public Item Description</label>
       <textarea id="description" name="description" rows="4" required minlength="10" maxlength="1000" aria-describedby="description-hint description-error">{{ form_data.get("description", "") }}</textarea>
-      <span id="description-hint" class="field-hint">Include colour, brand, material, and visible marks (10–1000 characters). Avoid posting sensitive ID numbers publicly.</span>
+      <span id="description-hint" class="field-hint">Include colour, brand, material, and visible marks (10&ndash;1000 characters). Avoid posting sensitive ID numbers publicly.</span>
       <span id="description-error" class="field-error" aria-live="polite"></span>
     </div>
 
@@ -77,23 +82,50 @@
       <label for="photo">
         Item Photo {% if report_type == "found" %}(Required){% else %}(Optional){% endif %}
       </label>
-      <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-max-upload-mb="{{ max_upload_mb }}" {% if report_type == "found" %}required{% endif %} aria-describedby="photo-hint photo-error">
+      <div
+        id="upload-dropzone"
+        class="upload-dropzone"
+        role="button"
+        tabindex="0"
+        aria-label="Upload item photo: drag and drop a file or press Enter or Space to choose a photo"
+        aria-describedby="photo-hint photo-error"
+      >
+        <svg class="upload-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <p class="upload-prompt">Drag &amp; drop photo here, or select a file below</p>
+        <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-max-upload-mb="{{ max_upload_mb }}" {% if report_type == "found" %}required{% endif %} aria-describedby="photo-hint photo-error">
+      </div>
       <span id="photo-hint" class="field-hint">JPEG, PNG, or WebP up to {{ max_upload_mb }} MB. Large photos are resized in-browser before upload; EXIF/GPS metadata is stripped and ID cards are blurred publicly.</span>
       <span id="photo-error" class="field-error" aria-live="polite"></span>
-      <div id="photo-preview-container" class="preview-box" hidden>
+      <div id="photo-preview-container" class="preview-box scan-frame" hidden>
         <img id="photo-preview" class="item-thumb" src="" alt="Preview of selected item photo">
+        <div class="scan-line" aria-hidden="true"></div>
       </div>
     </div>
 
     <div class="field">
       <label for="contact_name">Your Name</label>
-      <input id="contact_name" name="contact_name" type="text" required minlength="2" maxlength="80" value="{{ form_data.get('contact_name', '') }}">
+      <input id="contact_name" name="contact_name" type="text" required minlength="2" maxlength="80" value="{{ form_data.get('contact_name', '') }}" aria-describedby="name-error">
+      <span id="name-error" class="field-error" aria-live="polite"></span>
     </div>
 
     <div class="field">
       <label for="contact_email">Your Email (Kept Private)</label>
-      <input id="contact_email" name="contact_email" type="email" required value="{{ form_data.get('contact_email', '') }}" aria-describedby="email-hint">
+      <input id="contact_email" name="contact_email" type="email" required value="{{ form_data.get('contact_email', '') }}" aria-describedby="email-hint email-error">
       <span id="email-hint" class="field-hint">Never shown on public pages or APIs.</span>
+      <span id="email-error" class="field-error" aria-live="polite"></span>
+    </div>
+
+    <div id="submit-agent-progress" class="agent-progress-panel" hidden>
+      <h3>Coordinating Multi-Agent Intake...</h3>
+      <ol class="progress-steps">
+        <li data-progress-step="0">Intake Agent analysing photo &amp; attributes</li>
+        <li data-progress-step="1">Matching Agent scanning campus reports</li>
+        <li data-progress-step="2">Notification Agent preparing alerts</li>
+      </ol>
     </div>
 
     <div class="cta-row">

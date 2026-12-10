@@ -109,8 +109,26 @@ def test_public_pages_and_static_assets_accessible() -> None:
         css = client.get("/static/styles.css")
         js = client.get("/static/app.js")
         assert css.status_code == 200
-        assert "prefers-reduced-motion" in css.text
+        assert "@media (prefers-reduced-motion: reduce)" in css.text
         assert js.status_code == 200
+        total_static_bytes = len(css.content) + len(js.content)
+        assert total_static_bytes < 80 * 1024
+
+        # Theme toggle has accessible name and upload zone is keyboard-focusable
+        home_html = client.get("/").text
+        assert 'id="theme-toggle"' in home_html
+        assert 'aria-label="Switch to light theme"' in home_html
+
+        form_html = client.get("/report/found").text
+        assert 'id="upload-dropzone"' in form_html
+        assert 'tabindex="0"' in form_html
+
+        # Strict CSP compliance: no inline <style>, <script>, or style= attributes
+        for path in ("/", "/report/lost", "/report/found", "/browse"):
+            page_html = client.get(path).text
+            assert "<style" not in page_html
+            assert " style=" not in page_html
+            assert not re.search(r"<script(?![^>]*\bsrc=)", page_html)
 
 
 def test_html_form_submission_escapes_xss_and_renders_management_flow() -> None:

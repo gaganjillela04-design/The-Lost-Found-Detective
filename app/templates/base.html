@@ -1,9 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}The Lost &amp; Found Detective{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -11,32 +14,60 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="/">The Lost &amp; Found Detective</a>
-      <nav class="primary-nav" aria-label="Primary">
-        <ul>
-          <li><a href="/" {% if active_nav == "home" %}aria-current="page"{% endif %}>Home</a></li>
-          <li><a href="/report/lost" {% if active_nav == "lost" %}aria-current="page"{% endif %}>I Lost Something</a></li>
-          <li><a href="/report/found" {% if active_nav == "found" %}aria-current="page"{% endif %}>I Found Something</a></li>
-          <li><a href="/browse" {% if active_nav == "browse" %}aria-current="page"{% endif %}>Browse Found Items</a></li>
-        </ul>
-      </nav>
+      <a class="brand" href="/">
+        <svg class="brand-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <span>The Lost &amp; Found Detective</span>
+      </a>
+
+      <div class="header-controls">
+        <nav class="primary-nav" aria-label="Primary">
+          <ul>
+            <li><a href="/" {% if active_nav == "home" %}aria-current="page"{% endif %}>Home</a></li>
+            <li><a href="/report/lost" {% if active_nav == "lost" %}aria-current="page"{% endif %}>I Lost Something</a></li>
+            <li><a href="/report/found" {% if active_nav == "found" %}aria-current="page"{% endif %}>I Found Something</a></li>
+            <li><a href="/browse" {% if active_nav == "browse" %}aria-current="page"{% endif %}>Browse Found</a></li>
+          </ul>
+        </nav>
+
+        <button
+          id="theme-toggle"
+          class="btn-icon theme-toggle"
+          type="button"
+          aria-label="Switch to light theme"
+          aria-pressed="false"
+        >
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+          <span class="theme-label">Theme</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="main-content" class="main-content" tabindex="-1">
     <div class="container">
       <div id="live-status" class="sr-only" aria-live="polite"></div>
+      <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
       {% block content %}{% endblock %}
     </div>
   </main>
 
   <footer class="site-footer">
-    <div class="container">
+    <div class="container footer-inner">
       <p>
-        <strong>The Lost &amp; Found Detective</strong> — AI-powered multi-agent campus platform
-        analysing images, descriptions, timestamps, and locations for autonomous matching,
-        ownership verification, notifications, and recovery facilitation.
+        <strong>The Lost &amp; Found Detective</strong> &mdash; AI-powered multi-agent campus
+        platform analysing images, descriptions, timestamps, and locations for autonomous
+        matching, ownership verification, notifications, and recovery facilitation.
       </p>
+      <p class="footer-meta">Campus Case Desk &middot; Times shown in IST (Asia/Kolkata)</p>
     </div>
   </footer>
 

@@ -4,14 +4,19 @@
 {% block title %}Browse Found Items — The Lost &amp; Found Detective{% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="browse-heading">
+<section class="case-card" aria-labelledby="browse-heading">
+  <div class="case-tab">
+    <span class="case-id">EVIDENCE ARCHIVE // PUBLIC FOUND ITEMS</span>
+    <span class="badge badge-cyan">{{ total }} Total</span>
+  </div>
+
   <h1 id="browse-heading">Browse Public Found Items</h1>
   <p class="lead">
     Filter campus found submissions by category, location, or date. Personal emails, private
     verification details, and unblurred ID photos are always hidden.
   </p>
 
-  <form class="filter-bar" method="get" action="/browse">
+  <form id="browse-filter-form" class="filter-bar" method="get" action="/browse">
     <div class="field">
       <label for="filter-category">Category</label>
       <select id="filter-category" name="category">
@@ -44,15 +49,18 @@
   </form>
 </section>
 
-<section aria-labelledby="results-heading">
+<section class="reveal-section" aria-labelledby="results-heading">
   <h2 id="results-heading">Showing {{ items | length }} of {{ total }} Found Items</h2>
   {% if items %}
-  <div class="card-grid">
+  <div id="browse-grid" class="card-grid browse-grid">
     {% for item in items %}
-    <article class="card">
-      <div class="cta-row">
-        <span class="badge badge-found">{{ item.category.value }}</span>
-        <span class="badge">{{ item.status.value }}</span>
+    <article class="case-card tilt-card" data-reveal-card>
+      <div class="case-tab">
+        <span class="case-id">CASE #{{ item.id }}</span>
+        <div class="badge-group">
+          <span class="badge badge-found">{{ item.category.value }}</span>
+          <span class="badge">{{ item.status.value }}</span>
+        </div>
       </div>
       <h3>{{ item.location.value }}</h3>
       <p>{{ item.public_attributes.normalised_description or item.description }}</p>
@@ -79,8 +87,15 @@
     </div>
   </nav>
   {% else %}
-  <div class="card">
-    <p>No found items match the selected filters.</p>
+  <div class="case-card empty-state">
+    <div class="empty-lens" aria-hidden="true">
+      <svg class="lens-sweep" width="56" height="56" viewBox="0 0 64 64" fill="none">
+        <circle cx="28" cy="28" r="18" stroke="currentColor" stroke-width="2.5"/>
+        <path d="M41 41 L55 55" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h3>No matching case files found</h3>
+    <p>Try clearing a filter or submit a lost report so the Matching Agent keeps watching for you.</p>
   </div>
   {% endif %}
 </section>

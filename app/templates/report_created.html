@@ -4,7 +4,12 @@
 {% block title %}Report Submitted — Save Your Private Management Link{% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="created-heading">
+<section class="case-card" aria-labelledby="created-heading">
+  <div class="case-tab">
+    <span class="case-id">CASE #{{ item.id }}</span>
+    <span class="badge badge-verified">Filed Successfully</span>
+  </div>
+
   <h1 id="created-heading">Report Submitted Successfully</h1>
   <div class="alert alert-warning" role="status">
     <strong>Save your private management link now!</strong>
@@ -25,7 +30,12 @@
   </div>
 </section>
 
-<section class="card" aria-labelledby="summary-heading">
+<section class="case-card reveal-section" aria-labelledby="summary-heading">
+  <div class="case-tab">
+    <span class="case-id">INITIAL AGENT LOG</span>
+    <span class="badge badge-cyan">{{ item.agent_logs | length }} Step(s)</span>
+  </div>
+
   <h2 id="summary-heading">Autonomous Agent Summary</h2>
   {% if matches_found > 0 %}
   <div class="alert alert-success" role="status">
@@ -36,9 +46,9 @@
   <p>No matches crossed the threshold yet. Our Matching Agent will automatically match your report if a corresponding submission arrives within 14 days.</p>
   {% endif %}
 
-  <ol class="timeline" aria-live="polite">
+  <ol class="timeline timeline-draw" aria-live="polite">
     {% for log in item.agent_logs %}
-    <li>
+    <li class="timeline-item">
       <strong>{{ log.agent_name }}</strong>
       <div class="timeline-meta">{{ log.timestamp | format_ist }}</div>
       <p>{{ log.summary }}</p>

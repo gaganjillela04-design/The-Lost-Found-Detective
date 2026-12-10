@@ -43,6 +43,9 @@ def test_healthz_and_security_headers() -> None:
         assert resp.headers["X-Content-Type-Options"] == "nosniff"
         assert resp.headers["X-Frame-Options"] == "DENY"
         assert "default-src 'self'" in resp.headers["Content-Security-Policy"]
+        assert "https://fonts.googleapis.com" in resp.headers["Content-Security-Policy"]
+        assert "https://fonts.gstatic.com" in resp.headers["Content-Security-Policy"]
+        assert "'unsafe-inline'" not in resp.headers["Content-Security-Policy"]
 
         # Simulate active Gemini client -> ai_mode reports "gemini" until a call fails
         client.app.state.container.gemini._client = object()  # type: ignore[union-attr]
