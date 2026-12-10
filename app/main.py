@@ -16,7 +16,12 @@ from app.api.routes_pages import router as pages_router
 from app.api.routes_reports import router as reports_router
 from app.config import Settings, get_settings
 from app.logging_config import configure_logging, get_logger
-from app.repositories import InMemoryDataRepository, InMemoryImageStorage, create_repositories
+from app.repositories import (
+    InMemoryDataRepository,
+    InMemoryImageStorage,
+    SupabaseDataRepository,
+    create_repositories,
+)
 from app.services.gcp_auth import (
     build_gcp_credentials,
     reset_request_oidc_token,
@@ -45,21 +50,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
         effective_cfg = cfg
         if invalid_vercel_creds:
-            effective_cfg = cfg.model_copy(
-                update={"storage_backend": "memory", "use_vertex_ai": False}
-            )
+            updates: dict[str, object] = {"use_vertex_ai": False}
+            if cfg.storage_backend.lower() == "gcp":
+                updates["storage_backend"] = "memory"
+            effective_cfg = cfg.model_copy(update=updates)
+
+        requested_backend = effective_cfg.storage_backend.lower()
         try:
             repo, image_storage = create_repositories(effective_cfg, credentials=credentials)
+            if isinstance(repo, SupabaseDataRepository):
+                repo.check_connection()
         except Exception as exc:
-            logger.error(
-                "Failed to initialize GCP repositories; check GOOGLE_SERVICE_ACCOUNT_JSON, "
-                "GOOGLE_CLOUD_PROJECT, and GCS_BUCKET_NAME. Falling back to in-memory store.",
-                extra={"context": {"error_type": type(exc).__name__}},
-            )
+            if requested_backend == "supabase":
+                logger.error(
+                    "Failed to connect to Supabase storage (project may be paused, unreachable, "
+                    "or missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY / schema). "
+                    "Falling back to in-memory store.",
+                    extra={"context": {"error_type": type(exc).__name__}},
+                )
+                effective_cfg = effective_cfg.model_copy(update={"storage_backend": "memory"})
+            else:
+                logger.error(
+                    "Failed to initialize GCP repositories; check GOOGLE_SERVICE_ACCOUNT_JSON, "
+                    "GOOGLE_CLOUD_PROJECT, and GCS_BUCKET_NAME. Falling back to in-memory store.",
+                    extra={"context": {"error_type": type(exc).__name__}},
+                )
+                effective_cfg = effective_cfg.model_copy(
+                    update={"storage_backend": "memory", "use_vertex_ai": False}
+                )
             repo, image_storage = InMemoryDataRepository(), InMemoryImageStorage()
-            effective_cfg = cfg.model_copy(
-                update={"storage_backend": "memory", "use_vertex_ai": False}
-            )
 
         gemini = GeminiService(effective_cfg, credentials=credentials)
         orchestrator = AgentOrchestrator(
@@ -68,6 +87,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             gemini=gemini,
             settings=effective_cfg,
         )
+        if effective_cfg.seed_demo_data:
+            try:
+                seed_demo_data_if_empty(repo, orchestrator)
+            except Exception as exc:
+                if effective_cfg.storage_backend.lower() != "supabase":
+                    raise
+                logger.error(
+                    "Supabase became unreachable during startup seeding; "
+                    "falling back to in-memory store.",
+                    extra={"context": {"error_type": type(exc).__name__}},
+                )
+                effective_cfg = effective_cfg.model_copy(update={"storage_backend": "memory"})
+                repo, image_storage = InMemoryDataRepository(), InMemoryImageStorage()
+                orchestrator = AgentOrchestrator(
+                    repo=repo,
+                    image_storage=image_storage,
+                    gemini=gemini,
+                    settings=effective_cfg,
+                )
+                seed_demo_data_if_empty(repo, orchestrator)
+
         app_instance.state.container = AppContainer(
             settings=effective_cfg,
             repo=repo,
@@ -76,8 +116,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             orchestrator=orchestrator,
             rate_limiter=InMemoryRateLimiter(window_seconds=60),
         )
-        if effective_cfg.seed_demo_data:
-            seed_demo_data_if_empty(repo, orchestrator)
         logger.info(
             "Application started",
             extra={

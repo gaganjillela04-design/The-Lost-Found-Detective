@@ -151,7 +151,10 @@ class Settings(BaseSettings):
         alias="CORS_ORIGINS",
     )
 
-    storage_backend: str = "memory"  # "memory" or "gcp"
+    storage_backend: str = "memory"  # "memory", "gcp", or "supabase"
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = "item-images"
     google_cloud_project: str = ""
     google_cloud_location: str = "global"
     firestore_database: str = "(default)"

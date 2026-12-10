@@ -219,66 +219,47 @@ gcloud run deploy lost-found-detective \
 
 ---
 
-## Deploy on Vercel
+## Deploy on Vercel (with Supabase Persistence)
 
-The primary deployment remains **Google Cloud Run** (above). As a secondary serverless deployment, the repository is ready to import directly from GitHub on [`vercel.com/new`](https://vercel.com/new) (`[tool.vercel] entrypoint = "app.main:app"` in [pyproject.toml](pyproject.toml), `.vercelignore`, zero disk writes, idempotent `seed-001`..`seed-010` cold-start seeding with zero Gemini calls at startup, client-side 1600 px JPEG resizing in [app/static/app.js](app/static/app.js), and `MAX_UPLOAD_MB=4`).
+The primary deployment remains **Google Cloud Run** (above). For the live **Vercel** serverless deployment, the repository supports **Supabase** (`STORAGE_BACKEND=supabase`) for persistent Postgres tables (`items`, `matches`, `claims`, `notifications`) and a private Storage bucket (`item-images`), alongside `[tool.vercel] entrypoint = "app.main:app"` in [pyproject.toml](pyproject.toml), `.vercelignore`, zero disk writes, idempotent `seed-001`..`seed-010` startup seeding, client-side 1600 px JPEG resizing in [app/static/app.js](app/static/app.js), and `MAX_UPLOAD_MB=4`.
 
-### 1. Google Cloud Setup (`lost-found-vercel`)
+### 1. Supabase Setup (Postgres + Private Storage)
 
-Create a least-privilege service account for Vercel (`roles/datastore.user`, `roles/aiplatform.user`, and bucket-scoped `roles/storage.objectAdmin`):
-
-```bash
-export VERCEL_SA="lost-found-vercel@${PROJECT_ID}.iam.gserviceaccount.com"
-
-gcloud iam service-accounts create lost-found-vercel \
-  --display-name="Lost and Found Detective Vercel SA"
-
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${VERCEL_SA}" \
-  --role="roles/datastore.user"
-
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${VERCEL_SA}" \
-  --role="roles/aiplatform.user"
-
-gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_NAME}" \
-  --member="serviceAccount:${VERCEL_SA}" \
-  --role="roles/storage.objectAdmin"
-
-# Create a key and base64-encode it for Vercel's encrypted env var (delete local file right after)
-gcloud iam service-accounts keys create /tmp/vercel-sa.json --iam-account="${VERCEL_SA}"
-base64 -w 0 /tmp/vercel-sa.json
-rm -f /tmp/vercel-sa.json
-```
-
-*(Alternatively, configure Vercel OIDC + Google Cloud Workload Identity Federation with `GCP_WIF_AUDIENCE` and `GCP_SERVICE_ACCOUNT_EMAIL`; [app/services/gcp_auth.py](app/services/gcp_auth.py) supports both strictly in memory.)*
+1. Create a free Supabase project and open the **SQL Editor**.
+2. Run [`supabase/schema.sql`](supabase/schema.sql). This creates:
+   - Tables `items`, `matches`, `claims`, and `notifications` with indexes on `report_type`, `category`, `status`, and `created_at`.
+   - Row Level Security (**RLS**) enabled on all 4 tables with **no public policies**, so only the server-side `service_role` key can access data.
+   - Private Storage bucket `item-images` (`public = false`), streamed only through `/api/reports/{item_id}/image`.
+3. Copy your **Project URL** (`SUPABASE_URL`) and **`service_role` secret key** (`SUPABASE_SERVICE_ROLE_KEY`) from **Project Settings → API** (server-side only; never expose to the browser).
 
 ### 2. Import Repo on `vercel.com/new` & Add Environment Variables
 
-1. Go to [`vercel.com/new`](https://vercel.com/new), import `gaganjillela04-design/The-Lost-Found-Detective` (branch `main`), and keep the auto-detected **FastAPI** preset.
+1. Import the repo on [`vercel.com/new`](https://vercel.com/new) (branch `main`), keeping the auto-detected **FastAPI** preset.
 2. Add these **Production** environment variables (matching [`.env.vercel.example`](.env.vercel.example)):
 
 | Variable | Value | Purpose |
 |---|---|---|
 | `APP_ENV` | `production` | Production runtime mode |
 | `DEPLOY_TARGET` | `vercel` | Reported in `/healthz` |
-| `STORAGE_BACKEND` | `gcp` | Enables Firestore + GCS |
-| `GOOGLE_CLOUD_PROJECT` | `<your-gcp-project-id>` | Target GCP project |
-| `GOOGLE_CLOUD_LOCATION` | `global` | Vertex AI Gemini global endpoint |
-| `GCS_BUCKET_NAME` | `<your-bucket-name>` | Private GCS image bucket |
-| `USE_VERTEX_AI` | `true` | Uses Vertex AI via service account |
+| `STORAGE_BACKEND` | `supabase` | Enables Supabase Postgres + private Storage |
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | `<your-service-role-key>` | Server-only Supabase secret (bypasses RLS) |
+| `SUPABASE_STORAGE_BUCKET` | `item-images` | Private bucket for originals & blurred ID thumbnails |
+| `USE_VERTEX_AI` | `false` | Uses `GEMINI_API_KEY` directly (or `true` with GCP creds) |
+| `GEMINI_API_KEY` | `<your-gemini-api-key>` | Gemini API key for multimodal intake & verification |
 | `GEMINI_MODEL` | `gemini-3.5-flash` | Multimodal extraction & verification |
 | `EMBEDDING_MODEL` | `gemini-embedding-001` | 768-dim semantic embeddings |
 | `SEED_DEMO_DATA` | `true` | Idempotent `seed-001`..`seed-010` demo data |
 | `MAX_UPLOAD_MB` | `4` | Fits Vercel's ~4.5 MB request body limit |
-| `TOKEN_PEPPER` | `<same-pepper-as-cloudrun>` | Shared token hashing secret |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | `<base64-sa-json>` | Encrypted in-memory GCP credentials |
+| `TOKEN_PEPPER` | `<random-secret-string>` | Shared token hashing secret |
+
+*(If Supabase is unreachable or paused, the app logs an `ERROR` and falls back safely to in-memory storage, reporting `"storage_backend": "memory"` in `/healthz`. GCP Firestore/GCS on Vercel via `STORAGE_BACKEND=gcp` and [app/services/gcp_auth.py](app/services/gcp_auth.py) remains supported as well.)*
 
 3. Deploy and verify `/healthz`:
 
 ```bash
 curl -s https://thelostfounddetective.vercel.app/healthz
-# Expected: {"status":"ok","deploy_target":"vercel","storage_backend":"gcp","ai_mode":"gemini"}
+# Expected: {"status":"ok","deploy_target":"vercel","storage_backend":"supabase","ai_mode":"gemini"}
 ```
 
 ---

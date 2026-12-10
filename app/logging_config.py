@@ -24,6 +24,10 @@ REDACTED_KEYS = frozenset(
         "google_service_account_json",
         "vercel_oidc_token",
         "x-vercel-oidc-token",
+        "supabase_service_role_key",
+        "service_role_key",
+        "apikey",
+        "authorization",
     }
 )
 
