@@ -21,6 +21,7 @@ from app.models import (
     MatchScoreBreakdown,
     ReportType,
 )
+from app.services.gemini_client import GeminiService
 
 TERMINAL_STATUSES = frozenset({ItemStatus.RETURNED, ItemStatus.CLOSED, ItemStatus.EXPIRED})
 
@@ -142,6 +143,31 @@ def passes_prefilter(
     return dist_m <= max_distance_meters
 
 
+def _build_embed_text(item: ItemRecord) -> str:
+    """Build normalized text representation for embedding comparison or upgrade."""
+    attrs = item.public_attributes
+    return (
+        f"{attrs.category.value} "
+        f"{' '.join(attrs.colours)} "
+        f"{attrs.brand or ''} "
+        f"{attrs.material or ''} "
+        f"{attrs.normalised_description or item.description}"
+    ).strip()
+
+
+def _same_embedding_space(lost_item: ItemRecord, found_item: ItemRecord) -> bool:
+    """Return True only when both items share the same embedding model and dimension."""
+    if not lost_item.embedding or not found_item.embedding:
+        return False
+    if lost_item.embedding_model != found_item.embedding_model:
+        return False
+    if len(lost_item.embedding) != len(found_item.embedding):
+        return False
+    lost_dim = lost_item.embedding_dim or len(lost_item.embedding)
+    found_dim = found_item.embedding_dim or len(found_item.embedding)
+    return lost_dim == found_dim
+
+
 def compute_match_score(
     lost_item: ItemRecord,
     found_item: ItemRecord,
@@ -151,7 +177,17 @@ def compute_match_score(
     max_distance_meters: float = 1500.0,
 ) -> tuple[MatchScoreBreakdown, str]:
     """Pure scoring function combining embedding, attributes, time, and location proximity."""
-    emb_sim = cosine_similarity(lost_item.embedding, found_item.embedding)
+    if _same_embedding_space(lost_item, found_item):
+        emb_sim = cosine_similarity(lost_item.embedding, found_item.embedding)
+        embedding_source = "stored_cosine"
+    else:
+        lost_desc = lost_item.public_attributes.normalised_description or lost_item.description
+        found_desc = found_item.public_attributes.normalised_description or found_item.description
+        emb_a = GeminiService._fallback_embedding(lost_desc)
+        emb_b = GeminiService._fallback_embedding(found_desc)
+        emb_sim = cosine_similarity(emb_a, emb_b)
+        embedding_source = "fallback_recomputed"
+
     attr_score, attr_reasons = _compute_attribute_overlap(lost_item, found_item)
 
     time_diff_hours = max(
@@ -181,6 +217,7 @@ def compute_match_score(
 
     breakdown = MatchScoreBreakdown(
         embedding_similarity=round(emb_sim, 4),
+        embedding_source=embedding_source,
         attribute_overlap=round(attr_score, 4),
         time_proximity=round(time_proximity, 4),
         location_proximity=round(location_proximity, 4),
@@ -192,6 +229,8 @@ def compute_match_score(
     reason_parts = list(attr_reasons)
     if not reason_parts:
         reason_parts.append(f"compatible {found_item.category.value} description")
+    if embedding_source == "fallback_recomputed":
+        reason_parts.append("fallback text similarity (mixed embedding sources)")
     reason_parts.append(f"found {int(round(distance_meters))} m away")
     reason_parts.append(f"{time_diff_hours:.1f} hours after it was lost")
     joined = "; ".join(reason_parts)
@@ -204,12 +243,14 @@ class MatchingInput(BaseModel):
 
     target_item: ItemRecord
     candidates: list[ItemRecord]
+    allow_lazy_upgrade: bool = True
 
 
 class MatchingOutput(BaseModel):
     """Typed output produced by the Matching Agent."""
 
     matches: list[MatchRecord] = Field(default_factory=list)
+    upgraded_items: list[ItemRecord] = Field(default_factory=list)
     candidates_scanned: int
     candidates_after_prefilter: int
     log_entry: AgentLogEntry
@@ -220,13 +261,36 @@ class MatchingAgent:
 
     NAME = "Matching Agent"
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, gemini: GeminiService | None = None) -> None:
         self._settings = settings
+        self._gemini = gemini
+
+    def _maybe_lazy_upgrade(self, item: ItemRecord) -> tuple[ItemRecord, bool]:
+        """Lazily compute and attach Gemini embedding once for fallback seed items."""
+        if (
+            self._gemini is None
+            or not self._gemini.is_available
+            or item.embedding_model != "fallback"
+        ):
+            return item, False
+        new_emb, used_gemini = self._gemini.compute_embedding(_build_embed_text(item))
+        if not used_gemini or not new_emb:
+            return item, False
+        upgraded = item.model_copy(
+            update={
+                "embedding": new_emb,
+                "embedding_model": self._settings.embedding_model,
+                "embedding_dim": len(new_emb),
+                "updated_at": datetime.now(UTC),
+            }
+        )
+        return upgraded, True
 
     def run(self, payload: MatchingInput) -> MatchingOutput:
-        """Pre-filter candidates, score survivors, and return ranked MatchRecords."""
+        """Pre-filter candidates, lazily upgrade fallback embeddings, score, and rank."""
         target = payload.target_item
         matches: list[MatchRecord] = []
+        upgraded_items: list[ItemRecord] = []
         prefiltered_count = 0
 
         for candidate in payload.candidates:
@@ -244,6 +308,16 @@ class MatchingAgent:
                 continue
 
             prefiltered_count += 1
+            if payload.allow_lazy_upgrade:
+                upgraded_candidate, did_upgrade = self._maybe_lazy_upgrade(candidate)
+                if did_upgrade:
+                    upgraded_items.append(upgraded_candidate)
+                    lost_item, found_item = (
+                        (target, upgraded_candidate)
+                        if target.report_type == ReportType.LOST
+                        else (upgraded_candidate, target)
+                    )
+
             breakdown, explanation = compute_match_score(
                 lost_item,
                 found_item,
@@ -279,6 +353,7 @@ class MatchingAgent:
         )
         return MatchingOutput(
             matches=matches,
+            upgraded_items=upgraded_items,
             candidates_scanned=len(payload.candidates),
             candidates_after_prefilter=prefiltered_count,
             log_entry=log_entry,

@@ -43,7 +43,7 @@ class AgentOrchestrator:
         self._repo = repo
         self._settings = settings
         self.intake = IntakeAgent(gemini=gemini, image_storage=image_storage, settings=settings)
-        self.matching = MatchingAgent(settings=settings)
+        self.matching = MatchingAgent(settings=settings, gemini=gemini)
         self.verification = VerificationAgent(gemini=gemini, settings=settings)
         self.notification = NotificationAgent(channel=InAppNotificationChannel(repo))
         self.recovery = RecoveryCoordinatorAgent()
@@ -86,6 +86,8 @@ class AgentOrchestrator:
         match_out = self.matching.run(
             MatchingInput(target_item=saved_item, candidates=candidates)
         )
+        for upgraded in match_out.upgraded_items:
+            self._repo.update_item(upgraded)
         saved_item = self._append_log(saved_item, match_out.log_entry)
 
         persisted_matches: list[MatchRecord] = []

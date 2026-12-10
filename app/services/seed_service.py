@@ -90,6 +90,8 @@ def _build_seed_record(
         public_attributes=pub,
         private_details=priv,
         embedding=embedding,
+        embedding_model="fallback",
+        embedding_dim=len(embedding),
         is_sensitive_id=is_sensitive_id,
         agent_logs=[log_entry],
         created_at=now,
@@ -294,7 +296,11 @@ def seed_demo_data_if_empty(repo: DataRepository, orchestrator: AgentOrchestrato
         compat = COMPATIBLE_CATEGORIES.get(item.category, {item.category})
         candidates = repo.list_candidate_items(report_type=opposite, categories=compat)
         match_out = orchestrator.matching.run(
-            MatchingInput(target_item=item, candidates=candidates)
+            MatchingInput(
+                target_item=item,
+                candidates=candidates,
+                allow_lazy_upgrade=False,
+            )
         )
         for m in match_out.matches:
             det_match_id = f"seed-match-{m.lost_item_id}-{m.found_item_id}"

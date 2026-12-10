@@ -82,7 +82,7 @@
       <p>{{ m.counterpart_description }}</p>
       <p><strong>Why it matched:</strong> {{ m.explanation }}</p>
       <p class="field-hint">
-        Embedding: {{ (m.breakdown.embedding_similarity * 100) | round(0) | int }}% &middot;
+        Embedding: {{ (m.breakdown.embedding_similarity * 100) | round(0) | int }}% ({{ m.breakdown.embedding_source }}) &middot;
         Attributes: {{ (m.breakdown.attribute_overlap * 100) | round(0) | int }}% &middot;
         Time: {{ (m.breakdown.time_proximity * 100) | round(0) | int }}% &middot;
         Location: {{ (m.breakdown.location_proximity * 100) | round(0) | int }}%

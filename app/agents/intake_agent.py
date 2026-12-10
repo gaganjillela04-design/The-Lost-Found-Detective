@@ -147,6 +147,10 @@ class IntakeAgent:
             public_attributes=public_attrs,
             private_details=private_details,
             embedding=embedding,
+            embedding_model=(
+                self._settings.embedding_model if used_gemini_embedding else "fallback"
+            ),
+            embedding_dim=len(embedding),
             image_key=image_key,
             blurred_image_key=blurred_key,
             is_sensitive_id=is_sensitive_id,

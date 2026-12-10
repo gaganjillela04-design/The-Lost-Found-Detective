@@ -87,6 +87,8 @@ class ItemRecord(BaseModel):
     public_attributes: ExtractedPublicAttributes
     private_details: ExtractedPrivateDetails = Field(default_factory=ExtractedPrivateDetails)
     embedding: list[float] = Field(default_factory=list)
+    embedding_model: str = "fallback"
+    embedding_dim: int = 0
     image_key: str | None = None
     blurred_image_key: str | None = None
     is_sensitive_id: bool = False

@@ -11,6 +11,7 @@ class MatchScoreBreakdown(BaseModel):
     """Detailed component scores produced by the pure matching scorer."""
 
     embedding_similarity: float = Field(..., ge=0.0, le=1.0)
+    embedding_source: str = "stored_cosine"
     attribute_overlap: float = Field(..., ge=0.0, le=1.0)
     time_proximity: float = Field(..., ge=0.0, le=1.0)
     location_proximity: float = Field(..., ge=0.0, le=1.0)
