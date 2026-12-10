@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set active_nav = "" %}
+
+{% block title %}Ownership Verification — The Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="verify-heading">
+  <h1 id="verify-heading">Ownership Verification Through Questions</h1>
+  <p class="lead">
+    The Verification Agent generated 3 questions from the found item&rsquo;s private details.
+    Answer accurately to verify ownership. Maximum 3 attempts are permitted.
+  </p>
+
+  <div class="alert alert-info">
+    <strong>Attempts used:</strong> {{ claim.attempts_used }} / 3
+    ({{ claim.attempts_remaining }} remaining) &middot;
+    <strong>Status:</strong> {{ claim.status.value }}
+  </div>
+
+  {% if error_message %}
+  <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  {% if claim.status.value == "verified" %}
+  <div class="alert alert-success" role="status">
+    <strong>Ownership Verified!</strong>
+    {% if claim.last_confidence is not none %}
+    Confidence: {{ (claim.last_confidence * 100) | round(0) | int }}%.
+    {% endif %}
+    {{ claim.last_feedback }}
+  </div>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="/reports/{{ claim.lost_item_id }}/pickup?token={{ owner_token }}">View Pickup Plan &amp; One-Time Code</a>
+    <a class="btn btn-outline" href="/reports/{{ claim.lost_item_id }}?token={{ owner_token }}">Back to My Report</a>
+  </div>
+  {% elif claim.status.value == "locked_manual_review" %}
+  <div class="alert alert-error" role="alert">
+    <strong>Claim Locked for Manual Review:</strong> Maximum 3 verification attempts were
+    exhausted. This match has been flagged for manual review at the Campus Security Desk. Please
+    bring a valid campus photo ID.
+  </div>
+  <a class="btn btn-outline" href="/reports/{{ claim.lost_item_id }}?token={{ owner_token }}">Back to My Report</a>
+  {% else %}
+    {% if claim.status.value == "rejected" %}
+    <div class="alert alert-warning" role="status">
+      <strong>Previous attempt did not pass verification</strong>
+      {% if claim.last_confidence is not none %}
+      (Confidence: {{ (claim.last_confidence * 100) | round(0) | int }}%).
+      {% endif %}
+      {{ claim.last_feedback }} Please review the questions carefully and try again.
+    </div>
+    {% endif %}
+
+    <form class="form-grid" method="post" action="/claims/{{ claim.id }}/verify">
+      <input type="hidden" name="token" value="{{ owner_token }}">
+      {% for q in claim.questions %}
+      <div class="field">
+        <label for="answer-{{ q.index }}">Question {{ q.index }}: {{ q.question }}</label>
+        <input
+          id="answer-{{ q.index }}"
+          name="answer_{{ q.index }}"
+          type="text"
+          required
+          maxlength="300"
+          aria-describedby="hint-{{ q.index }}"
+        >
+        <span id="hint-{{ q.index }}" class="field-hint">Provide specific details only the true owner would know.</span>
+      </div>
+      {% endfor %}
+      <div class="cta-row">
+        <button class="btn btn-primary" type="submit">Submit Verification Answers</button>
+        <a class="btn btn-outline" href="/reports/{{ claim.lost_item_id }}?token={{ owner_token }}">Cancel</a>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

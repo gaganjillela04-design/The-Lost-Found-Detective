@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% set active_nav = "" %}
+
+{% block title %}Notifications — The Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="notif-heading">
+  <h1 id="notif-heading">Notifications for Report {{ item.category.value }}</h1>
+  <p class="lead">Updates dispatched by the Notification Agent for your private management link.</p>
+
+  <div class="cta-row">
+    <a class="btn btn-outline" href="/reports/{{ item.id }}?token={{ owner_token }}">Back to Report Details</a>
+    {% if item.status.value in ["verified", "pickup_scheduled", "returned"] %}
+    <a class="btn btn-primary" href="/reports/{{ item.id }}/pickup?token={{ owner_token }}">View Pickup Plan</a>
+    {% endif %}
+  </div>
+</section>
+
+<section aria-labelledby="notif-list-heading">
+  <h2 id="notif-list-heading">Activity Alerts ({{ notifications | length }})</h2>
+  {% if notifications %}
+  <div class="form-grid" aria-live="polite">
+    {% for n in notifications %}
+    <article class="card">
+      <div class="cta-row">
+        <span class="badge">{{ n.notification_type.value }}</span>
+        {% if not n.read %}<span class="badge badge-score">New</span>{% endif %}
+      </div>
+      <h3>{{ n.title }}</h3>
+      <p>{{ n.message }}</p>
+      <p class="timeline-meta">{{ n.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card">
+    <p>No notifications yet. You will be alerted here when matches or recovery updates occur.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% set active_nav = "browse" %}
+
+{% block title %}Browse Found Items — The Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="browse-heading">
+  <h1 id="browse-heading">Browse Public Found Items</h1>
+  <p class="lead">
+    Filter campus found submissions by category, location, or date. Personal emails, private
+    verification details, and unblurred ID photos are always hidden.
+  </p>
+
+  <form class="filter-bar" method="get" action="/browse">
+    <div class="field">
+      <label for="filter-category">Category</label>
+      <select id="filter-category" name="category">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.value }}" {% if selected_category == cat.value %}selected{% endif %}>{{ cat.value }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="filter-location">Campus Location</label>
+      <select id="filter-location" name="location">
+        <option value="">All Locations</option>
+        {% for loc in locations %}
+        <option value="{{ loc.value }}" {% if selected_location == loc.value %}selected{% endif %}>{{ loc.value }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="filter-since">Found Since Date</label>
+      <input id="filter-since" name="since" type="date" value="{{ selected_since }}">
+    </div>
+
+    <div class="cta-row">
+      <button class="btn btn-primary" type="submit">Apply Filters</button>
+      <a class="btn btn-outline" href="/browse">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section aria-labelledby="results-heading">
+  <h2 id="results-heading">Showing {{ items | length }} of {{ total }} Found Items</h2>
+  {% if items %}
+  <div class="card-grid">
+    {% for item in items %}
+    <article class="card">
+      <div class="cta-row">
+        <span class="badge badge-found">{{ item.category.value }}</span>
+        <span class="badge">{{ item.status.value }}</span>
+      </div>
+      <h3>{{ item.location.value }}</h3>
+      <p>{{ item.public_attributes.normalised_description or item.description }}</p>
+      <p class="timeline-meta">Found: {{ item.event_timestamp.strftime("%Y-%m-%d %H:%M UTC") }}</p>
+      {% if item.has_image and item.image_url %}
+      <img class="item-thumb" src="{{ item.image_url }}" alt="{% if item.is_sensitive_id %}Blurred thumbnail of {{ item.category.value }} found at {{ item.location.value }}{% else %}Photo of {{ item.category.value }} found at {{ item.location.value }}{% endif %}">
+      {% endif %}
+      <div class="cta-row">
+        <a class="btn btn-outline" href="/reports/{{ item.id }}">View Details &amp; Matches</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <nav class="pagination" aria-label="Pagination">
+    <span>Page {{ page }} of {{ total_pages }}</span>
+    <div class="cta-row">
+      {% if page > 1 %}
+      <a class="btn btn-outline" href="/browse?page={{ page - 1 }}&category={{ selected_category }}&location={{ selected_location }}&since={{ selected_since }}">Previous</a>
+      {% endif %}
+      {% if page < total_pages %}
+      <a class="btn btn-outline" href="/browse?page={{ page + 1 }}&category={{ selected_category }}&location={{ selected_location }}&since={{ selected_since }}">Next</a>
+      {% endif %}
+    </div>
+  </nav>
+  {% else %}
+  <div class="card">
+    <p>No found items match the selected filters.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

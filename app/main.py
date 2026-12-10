@@ -12,6 +12,7 @@ from app.agents.orchestrator import AgentOrchestrator
 from app.api.dependencies import AppContainer
 from app.api.routes_claims import router as claims_router
 from app.api.routes_health import router as health_router
+from app.api.routes_pages import router as pages_router
 from app.api.routes_reports import router as reports_router
 from app.config import Settings, get_settings
 from app.logging_config import configure_logging, get_logger
@@ -98,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+    app.include_router(pages_router)
     app.include_router(health_router)
     app.include_router(reports_router)
     app.include_router(claims_router)

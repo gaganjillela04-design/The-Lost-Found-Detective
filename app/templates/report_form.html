@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% set active_nav = "lost" if report_type == "lost" else "found" %}
+
+{% block title %}Report {{ "Lost" if report_type == "lost" else "Found" }} Item — The Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="form-heading">
+  <h1 id="form-heading">
+    {% if report_type == "lost" %}I Lost Something — Submit Lost Report{% else %}I Found Something — Submit Found Submission{% endif %}
+  </h1>
+  <p class="lead">
+    Provide a photo, description, date/time, and campus location. Our Intake and Matching Agents
+    will immediately analyse your submission and search for autonomous matches.
+  </p>
+
+  {% if errors %}
+  <div class="alert alert-error" role="alert">
+    <strong>Please correct the following:</strong>
+    <ul>
+      {% for err in errors %}
+      <li>{{ err }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <form id="report-form" class="form-grid" method="post" action="/report/{{ report_type }}" enctype="multipart/form-data" novalidate>
+    <div class="field">
+      <label for="category">Item Category</label>
+      <select id="category" name="category" required aria-describedby="category-hint">
+        {% for cat in categories %}
+        <option value="{{ cat.value }}" {% if form_data.get("category") == cat.value %}selected{% endif %}>{{ cat.value }}</option>
+        {% endfor %}
+      </select>
+      <span id="category-hint" class="field-hint">Choose the closest campus item category.</span>
+    </div>
+
+    <div class="field">
+      <label for="description">Public Item Description</label>
+      <textarea id="description" name="description" rows="4" required minlength="10" maxlength="1000" aria-describedby="description-hint description-error">{{ form_data.get("description", "") }}</textarea>
+      <span id="description-hint" class="field-hint">Include colour, brand, material, and visible marks (10–1000 characters). Avoid posting sensitive ID numbers publicly.</span>
+      <span id="description-error" class="field-error" aria-live="polite"></span>
+    </div>
+
+    <div class="field">
+      <label for="private_notes">
+        {% if report_type == "found" %}Private Verification Details (Hidden from Public){% else %}Optional Private Ownership Clues (Hidden){% endif %}
+      </label>
+      <textarea id="private_notes" name="private_notes" rows="3" maxlength="500" aria-describedby="private-hint">{{ form_data.get("private_notes", "") }}</textarea>
+      <span id="private-hint" class="field-hint">
+        {% if report_type == "found" %}
+        Used only by the Verification Agent to generate ownership questions (e.g., contents inside wallet, stickers inside case, engraved initials).
+        {% else %}
+        Optional hidden details to help confirm ownership during recovery.
+        {% endif %}
+      </span>
+    </div>
+
+    <div class="field">
+      <label for="event_timestamp">Date and Time {{ "Lost" if report_type == "lost" else "Found" }}</label>
+      <input id="event_timestamp" name="event_timestamp" type="datetime-local" required max="{{ max_timestamp }}" value="{{ form_data.get('event_timestamp', default_timestamp) }}" aria-describedby="event_timestamp-hint event_timestamp-error">
+      <span id="event_timestamp-hint" class="field-hint">Must not be in the future (UTC/local timestamp).</span>
+      <span id="event_timestamp-error" class="field-error" aria-live="polite"></span>
+    </div>
+
+    <div class="field">
+      <label for="location">Campus Location</label>
+      <select id="location" name="location" required aria-describedby="location-hint">
+        {% for loc in locations %}
+        <option value="{{ loc.value }}" {% if form_data.get("location") == loc.value %}selected{% endif %}>{{ loc.value }}</option>
+        {% endfor %}
+      </select>
+      <span id="location-hint" class="field-hint">Used for campus distance calculation and pickup desk routing.</span>
+    </div>
+
+    <div class="field">
+      <label for="photo">
+        Item Photo {% if report_type == "found" %}(Required){% else %}(Optional){% endif %}
+      </label>
+      <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" {% if report_type == "found" %}required{% endif %} aria-describedby="photo-hint photo-error">
+      <span id="photo-hint" class="field-hint">JPEG, PNG, or WebP up to 5 MB. EXIF/GPS metadata is stripped automatically; ID cards are blurred publicly.</span>
+      <span id="photo-error" class="field-error" aria-live="polite"></span>
+      <div id="photo-preview-container" class="preview-box" hidden>
+        <img id="photo-preview" class="item-thumb" src="" alt="Preview of selected item photo">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="contact_name">Your Name</label>
+      <input id="contact_name" name="contact_name" type="text" required minlength="2" maxlength="80" value="{{ form_data.get('contact_name', '') }}">
+    </div>
+
+    <div class="field">
+      <label for="contact_email">Your Email (Kept Private)</label>
+      <input id="contact_email" name="contact_email" type="email" required value="{{ form_data.get('contact_email', '') }}" aria-describedby="email-hint">
+      <span id="email-hint" class="field-hint">Never shown on public pages or APIs.</span>
+    </div>
+
+    <div class="cta-row">
+      <button class="btn btn-primary" type="submit">Submit {{ "Lost" if report_type == "lost" else "Found" }} Report</button>
+      <a class="btn btn-outline" href="/">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

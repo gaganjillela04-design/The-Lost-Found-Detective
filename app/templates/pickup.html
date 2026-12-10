@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% set active_nav = "" %}
+
+{% block title %}Recovery &amp; Pickup Plan — The Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="pickup-heading">
+  <h1 id="pickup-heading">Recovery Facilitation &amp; Pickup Plan</h1>
+  <p class="lead">
+    Coordinated by the Recovery Coordinator Agent after successful ownership verification.
+  </p>
+
+  {% if pickup_plan %}
+  <div class="alert alert-success" role="status">
+    <strong>Pickup Scheduled at {{ pickup_plan.location.value }}</strong> ({{ pickup_plan.desk_hours }})
+  </div>
+
+  <p><strong>One-Time Pickup Code (share only at the pickup desk):</strong></p>
+  <div class="pickup-code-box">{{ pickup_plan.pickup_code }}</div>
+
+  <dl class="meta-list">
+    <div>
+      <dt>Staffed Pickup Desk</dt>
+      <dd>{{ pickup_plan.location.value }}</dd>
+    </div>
+    <div>
+      <dt>Desk Hours</dt>
+      <dd>{{ pickup_plan.desk_hours }}</dd>
+    </div>
+    <div>
+      <dt>Current Item Status</dt>
+      <dd>{{ item.status.value }}</dd>
+    </div>
+  </dl>
+
+  <p>{{ pickup_plan.location_instructions }}</p>
+
+  {% if item.status.value == "pickup_scheduled" %}
+  <form method="post" action="/reports/{{ item.id }}/status">
+    <input type="hidden" name="token" value="{{ owner_token }}">
+    <input type="hidden" name="target_status" value="returned">
+    <button class="btn btn-primary" type="submit">Confirm Item Returned</button>
+  </form>
+  {% elif item.status.value == "returned" %}
+  <div class="alert alert-success">This item has been marked as <strong>returned</strong>. Case closed!</div>
+  {% endif %}
+
+  {% else %}
+  <div class="alert alert-info">
+    No pickup plan has been scheduled yet for this report. Complete ownership verification on a match first.
+  </div>
+  {% endif %}
+
+  <div class="cta-row">
+    <a class="btn btn-outline" href="/reports/{{ item.id }}?token={{ owner_token }}">Back to Report Details</a>
+  </div>
+</section>
+{% endblock %}

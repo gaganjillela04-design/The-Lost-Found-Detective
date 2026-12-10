@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}The Lost &amp; Found Detective{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">The Lost &amp; Found Detective</a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/" {% if active_nav == "home" %}aria-current="page"{% endif %}>Home</a></li>
+          <li><a href="/report/lost" {% if active_nav == "lost" %}aria-current="page"{% endif %}>I Lost Something</a></li>
+          <li><a href="/report/found" {% if active_nav == "found" %}aria-current="page"{% endif %}>I Found Something</a></li>
+          <li><a href="/browse" {% if active_nav == "browse" %}aria-current="page"{% endif %}>Browse Found Items</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-content" tabindex="-1">
+    <div class="container">
+      <div id="live-status" class="sr-only" aria-live="polite"></div>
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        <strong>The Lost &amp; Found Detective</strong> — AI-powered multi-agent campus platform
+        analysing images, descriptions, timestamps, and locations for autonomous matching,
+        ownership verification, notifications, and recovery facilitation.
+      </p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% set active_nav = "" %}
+
+{% block title %}Report Submitted — Save Your Private Management Link{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="created-heading">
+  <h1 id="created-heading">Report Submitted Successfully</h1>
+  <div class="alert alert-warning" role="status">
+    <strong>Save your private management link now!</strong>
+    This link contains your secret management token. We only store a cryptographic hash, so this
+    token cannot be recovered if lost. Anyone with this link can manage your report, view
+    notifications, and verify ownership claims.
+  </div>
+
+  <p><strong>Private Management Link:</strong></p>
+  <p id="management-link-text" class="token-box">{{ full_management_url }}</p>
+
+  <div class="cta-row">
+    <button id="copy-management-link" class="btn btn-secondary" type="button" data-copy-target="management-link-text">
+      Copy Management Link
+    </button>
+    <a class="btn btn-primary" href="{{ management_path }}">Open My Report &amp; Matches</a>
+    <a class="btn btn-outline" href="/reports/{{ item.id }}/notifications?token={{ management_token }}">View Notifications</a>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="summary-heading">
+  <h2 id="summary-heading">Autonomous Agent Summary</h2>
+  {% if matches_found > 0 %}
+  <div class="alert alert-success" role="status">
+    The Matching Agent automatically found <strong>{{ matches_found }}</strong> potential match(es)!
+    Open your management link above to inspect the match score and begin ownership verification.
+  </div>
+  {% else %}
+  <p>No matches crossed the threshold yet. Our Matching Agent will automatically match your report if a corresponding submission arrives within 14 days.</p>
+  {% endif %}
+
+  <ol class="timeline" aria-live="polite">
+    {% for log in item.agent_logs %}
+    <li>
+      <strong>{{ log.agent_name }}</strong>
+      <div class="timeline-meta">{{ log.timestamp.strftime("%Y-%m-%d %H:%M UTC") }}</div>
+      <p>{{ log.summary }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}
