@@ -23,6 +23,10 @@ class DataRepository(ABC):
         """Persist a new lost or found item report."""
 
     @abstractmethod
+    def create_item_if_absent(self, item: ItemRecord) -> bool:
+        """Persist item only if its ID does not already exist; return True if created."""
+
+    @abstractmethod
     def get_item(self, item_id: str) -> ItemRecord | None:
         """Fetch an item by ID."""
 

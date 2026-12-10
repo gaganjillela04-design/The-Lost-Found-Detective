@@ -218,11 +218,13 @@ gcloud run deploy lost-found-detective \
 
 ---
 
-## Vercel Deployment (Secondary Target)
+## Deploy on Vercel
 
-The primary deployment remains **Google Cloud Run** (above). As a secondary serverless deployment, the repository is also configured for **Vercel** (`[tool.vercel] entrypoint = "app.main:app"` in [pyproject.toml](pyproject.toml), `.vercelignore`, client-side 1600 px JPEG resizing in [app/static/app.js](app/static/app.js), and configurable `MAX_UPLOAD_MB=4`).
+The primary deployment remains **Google Cloud Run** (above). As a secondary serverless deployment, the repository is ready to import directly from GitHub on [`vercel.com/new`](https://vercel.com/new) (`[tool.vercel] entrypoint = "app.main:app"` in [pyproject.toml](pyproject.toml), `.vercelignore`, zero disk writes, idempotent `seed-001`..`seed-010` cold-start seeding with zero Gemini calls at startup, client-side 1600 px JPEG resizing in [app/static/app.js](app/static/app.js), and `MAX_UPLOAD_MB=4`).
 
-1. **Create the `lost-found-vercel` GCP Service Account (least-privilege):**
+### 1. Google Cloud Setup (`lost-found-vercel`)
+
+Create a least-privilege service account for Vercel (`roles/datastore.user`, `roles/aiplatform.user`, and bucket-scoped `roles/storage.objectAdmin`):
 
 ```bash
 export VERCEL_SA="lost-found-vercel@${PROJECT_ID}.iam.gserviceaccount.com"
@@ -241,39 +243,41 @@ gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
 gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_NAME}" \
   --member="serviceAccount:${VERCEL_SA}" \
   --role="roles/storage.objectAdmin"
+
+# Create a key and base64-encode it for Vercel's encrypted env var (delete local file right after)
+gcloud iam service-accounts keys create /tmp/vercel-sa.json --iam-account="${VERCEL_SA}"
+base64 -w 0 /tmp/vercel-sa.json
+rm -f /tmp/vercel-sa.json
 ```
 
-2. **Preferred Auth — Vercel OIDC + Google Cloud Workload Identity Federation:**
+*(Alternatively, configure Vercel OIDC + Google Cloud Workload Identity Federation with `GCP_WIF_AUDIENCE` and `GCP_SERVICE_ACCOUNT_EMAIL`; [app/services/gcp_auth.py](app/services/gcp_auth.py) supports both strictly in memory.)*
+
+### 2. Import Repo on `vercel.com/new` & Add Environment Variables
+
+1. Go to [`vercel.com/new`](https://vercel.com/new), import `gaganjillela04-design/The-Lost-Found-Detective` (branch `main`), and keep the auto-detected **FastAPI** preset.
+2. Add these **Production** environment variables (matching [`.env.vercel.example`](.env.vercel.example)):
+
+| Variable | Value | Purpose |
+|---|---|---|
+| `APP_ENV` | `production` | Production runtime mode |
+| `DEPLOY_TARGET` | `vercel` | Reported in `/healthz` |
+| `STORAGE_BACKEND` | `gcp` | Enables Firestore + GCS |
+| `GOOGLE_CLOUD_PROJECT` | `<your-gcp-project-id>` | Target GCP project |
+| `GOOGLE_CLOUD_LOCATION` | `global` | Vertex AI Gemini global endpoint |
+| `GCS_BUCKET_NAME` | `<your-bucket-name>` | Private GCS image bucket |
+| `USE_VERTEX_AI` | `true` | Uses Vertex AI via service account |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Multimodal extraction & verification |
+| `EMBEDDING_MODEL` | `gemini-embedding-001` | 768-dim semantic embeddings |
+| `SEED_DEMO_DATA` | `true` | Idempotent `seed-001`..`seed-010` demo data |
+| `MAX_UPLOAD_MB` | `4` | Fits Vercel's ~4.5 MB request body limit |
+| `TOKEN_PEPPER` | `<same-pepper-as-cloudrun>` | Shared token hashing secret |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | `<base64-sa-json>` | Encrypted in-memory GCP credentials |
+
+3. Deploy and verify `/healthz`:
 
 ```bash
-export PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
-export VERCEL_TEAM_SLUG="your-vercel-team-or-user-slug"
-
-gcloud iam workload-identity-pools create vercel-pool \
-  --location="global" \
-  --display-name="Vercel OIDC Pool"
-
-gcloud iam workload-identity-pools providers create-oidc vercel-provider \
-  --location="global" \
-  --workload-identity-pool="vercel-pool" \
-  --display-name="Vercel OIDC Provider" \
-  --issuer-uri="https://oidc.vercel.com/${VERCEL_TEAM_SLUG}" \
-  --allowed-audiences="https://vercel.com/${VERCEL_TEAM_SLUG}" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.environment=assertion.environment"
-
-gcloud iam service-accounts add-iam-policy-binding "${VERCEL_SA}" \
-  --role="roles/iam.workloadIdentityUser" \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/vercel-pool/*"
-```
-
-Set `GCP_WIF_AUDIENCE=//iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/vercel-pool/providers/vercel-provider` and `GCP_SERVICE_ACCOUNT_EMAIL=${VERCEL_SA}` in Vercel Production environment variables (or fall back to `GOOGLE_SERVICE_ACCOUNT_JSON` base64-encoded in an encrypted Vercel env var, loaded strictly in memory).
-
-3. **Vercel Production Environment Variables & Deploy:**
-   Set `APP_ENV=production`, `DEPLOY_TARGET=vercel`, `STORAGE_BACKEND=gcp`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION=global`, `GCS_BUCKET_NAME`, `USE_VERTEX_AI=true`, `GEMINI_MODEL=gemini-3.5-flash`, `EMBEDDING_MODEL=gemini-embedding-001`, `SEED_DEMO_DATA=true`, `MAX_UPLOAD_MB=4`, and `TOKEN_PEPPER` (same value as Cloud Run), then run:
-
-```bash
-vercel link
-vercel --prod
+curl -s https://<your-vercel-app>.vercel.app/healthz
+# Expected: {"status":"ok","deploy_target":"vercel","storage_backend":"gcp","ai_mode":"gemini"}
 ```
 
 ---

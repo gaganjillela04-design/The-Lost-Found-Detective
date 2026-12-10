@@ -16,7 +16,7 @@ from app.api.routes_pages import router as pages_router
 from app.api.routes_reports import router as reports_router
 from app.config import Settings, get_settings
 from app.logging_config import configure_logging, get_logger
-from app.repositories import create_repositories
+from app.repositories import InMemoryDataRepository, InMemoryImageStorage, create_repositories
 from app.services.gcp_auth import (
     build_gcp_credentials,
     reset_request_oidc_token,
@@ -38,30 +38,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         credentials, cred_source = build_gcp_credentials(cfg)
-        repo, image_storage = create_repositories(cfg, credentials=credentials)
-        gemini = GeminiService(cfg, credentials=credentials)
+        invalid_vercel_creds = cred_source in {
+            "invalid_service_account_json",
+            "invalid_wif_config",
+            "missing_vercel_credentials",
+        }
+        effective_cfg = cfg
+        if invalid_vercel_creds:
+            effective_cfg = cfg.model_copy(
+                update={"storage_backend": "memory", "use_vertex_ai": False}
+            )
+        try:
+            repo, image_storage = create_repositories(effective_cfg, credentials=credentials)
+        except Exception as exc:
+            logger.error(
+                "Failed to initialize GCP repositories; check GOOGLE_SERVICE_ACCOUNT_JSON, "
+                "GOOGLE_CLOUD_PROJECT, and GCS_BUCKET_NAME. Falling back to in-memory store.",
+                extra={"context": {"error_type": type(exc).__name__}},
+            )
+            repo, image_storage = InMemoryDataRepository(), InMemoryImageStorage()
+            effective_cfg = cfg.model_copy(
+                update={"storage_backend": "memory", "use_vertex_ai": False}
+            )
+
+        gemini = GeminiService(effective_cfg, credentials=credentials)
         orchestrator = AgentOrchestrator(
             repo=repo,
             image_storage=image_storage,
             gemini=gemini,
-            settings=cfg,
+            settings=effective_cfg,
         )
         app_instance.state.container = AppContainer(
-            settings=cfg,
+            settings=effective_cfg,
             repo=repo,
             image_storage=image_storage,
             gemini=gemini,
             orchestrator=orchestrator,
             rate_limiter=InMemoryRateLimiter(window_seconds=60),
         )
-        if cfg.seed_demo_data:
+        if effective_cfg.seed_demo_data:
             seed_demo_data_if_empty(repo, orchestrator)
         logger.info(
             "Application started",
             extra={
                 "context": {
-                    "deploy_target": cfg.deploy_target,
-                    "storage_backend": cfg.storage_backend,
+                    "deploy_target": effective_cfg.deploy_target,
+                    "storage_backend": effective_cfg.storage_backend,
                     "credential_source": cred_source,
                     "gemini_available": gemini.is_available,
                 }

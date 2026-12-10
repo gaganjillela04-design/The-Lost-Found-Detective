@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from google.api_core import exceptions as gcp_exceptions
 from google.cloud import firestore
 
 from app.models import (
@@ -45,6 +46,14 @@ class FirestoreDataRepository(DataRepository):
     def create_item(self, item: ItemRecord) -> ItemRecord:
         self._client.collection(self.ITEMS_COLLECTION).document(item.id).set(self._serialize(item))
         return item
+
+    def create_item_if_absent(self, item: ItemRecord) -> bool:
+        doc_ref = self._client.collection(self.ITEMS_COLLECTION).document(item.id)
+        try:
+            doc_ref.create(self._serialize(item))
+            return True
+        except gcp_exceptions.AlreadyExists:
+            return False
 
     def get_item(self, item_id: str) -> ItemRecord | None:
         snap = self._client.collection(self.ITEMS_COLLECTION).document(item_id).get()
@@ -133,6 +142,11 @@ class FirestoreDataRepository(DataRepository):
         return int(agg[0][0].value)
 
     def create_match(self, match: MatchRecord) -> MatchRecord:
+        if match.id.startswith("seed-"):
+            self._client.collection(self.MATCHES_COLLECTION).document(match.id).set(
+                self._serialize(match)
+            )
+            return match
         existing_query = (
             self._client.collection(self.MATCHES_COLLECTION)
             .where("lost_item_id", "==", match.lost_item_id)

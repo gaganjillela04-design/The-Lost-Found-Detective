@@ -31,6 +31,13 @@ class InMemoryDataRepository(DataRepository):
             self._items[item.id] = item.model_copy(deep=True)
             return item.model_copy(deep=True)
 
+    def create_item_if_absent(self, item: ItemRecord) -> bool:
+        with self._lock:
+            if item.id in self._items:
+                return False
+            self._items[item.id] = item.model_copy(deep=True)
+            return True
+
     def get_item(self, item_id: str) -> ItemRecord | None:
         with self._lock:
             item = self._items.get(item_id)

@@ -1,6 +1,7 @@
 """In-memory Google Cloud credential resolver for Cloud Run (ADC) and Vercel (OIDC WIF / JSON)."""
 
 import base64
+import binascii
 import contextvars
 import json
 import os
@@ -49,49 +50,72 @@ def _decode_service_account_json(raw_value: str) -> dict[str, Any]:
     """Decode base64-encoded or raw JSON service account credentials strictly in memory."""
     stripped = raw_value.strip()
     if stripped.startswith("{"):
-        return dict(json.loads(stripped))
-    decoded = base64.b64decode(stripped).decode("utf-8")
-    return dict(json.loads(decoded))
+        parsed = json.loads(stripped)
+    else:
+        decoded = base64.b64decode(stripped, validate=True).decode("utf-8")
+        parsed = json.loads(decoded)
+    if not isinstance(parsed, dict):
+        raise ValueError("Decoded GOOGLE_SERVICE_ACCOUNT_JSON must be a JSON object.")
+    return parsed
 
 
 def build_gcp_credentials(settings: Settings) -> tuple[Any | None, str]:
-    """Resolve GCP credentials in memory without touching disk.
-
-    Order:
-    1. Vercel OIDC + Google Workload Identity Federation (when GCP_WIF_AUDIENCE and
-       GCP_SERVICE_ACCOUNT_EMAIL are configured).
-    2. Base64/JSON service account key in GOOGLE_SERVICE_ACCOUNT_JSON env var (in-memory only).
-    3. Default Application Default Credentials (Cloud Run attached service account).
-    """
+    """Resolve GCP credentials in memory without touching disk or crashing on bad config."""
     if settings.gcp_wif_audience and settings.gcp_service_account_email:
-        impersonation_url = (
-            "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/"
-            f"{settings.gcp_service_account_email}:generateAccessToken"
-        )
-        wif_creds = identity_pool.Credentials(
-            audience=settings.gcp_wif_audience,
-            subject_token_type="urn:ietf:params:oauth:token-type:jwt",
-            token_url="https://sts.googleapis.com/v1/token",
-            service_account_impersonation_url=impersonation_url,
-            subject_token_supplier=VercelOIDCTokenSupplier(),
-            scopes=list(CLOUD_PLATFORM_SCOPE),
-        )
-        logger.info(
-            "Configured GCP credentials via Vercel OIDC Workload Identity Federation",
-            extra={"context": {"deploy_target": settings.deploy_target}},
-        )
-        return wif_creds, "vercel_oidc_wif"
+        try:
+            impersonation_url = (
+                "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/"
+                f"{settings.gcp_service_account_email}:generateAccessToken"
+            )
+            wif_creds = identity_pool.Credentials(
+                audience=settings.gcp_wif_audience,
+                subject_token_type="urn:ietf:params:oauth:token-type:jwt",
+                token_url="https://sts.googleapis.com/v1/token",
+                service_account_impersonation_url=impersonation_url,
+                subject_token_supplier=VercelOIDCTokenSupplier(),
+                scopes=list(CLOUD_PLATFORM_SCOPE),
+            )
+            logger.info(
+                "Configured GCP credentials via Vercel OIDC Workload Identity Federation",
+                extra={"context": {"deploy_target": settings.deploy_target}},
+            )
+            return wif_creds, "vercel_oidc_wif"
+        except Exception as exc:
+            logger.error(
+                "Invalid GCP_WIF_AUDIENCE or GCP_SERVICE_ACCOUNT_EMAIL configuration; "
+                "cannot initialize Workload Identity Federation.",
+                extra={"context": {"error_type": type(exc).__name__}},
+            )
+            return None, "invalid_wif_config"
 
     if settings.google_service_account_json:
-        info = _decode_service_account_json(settings.google_service_account_json)
-        sa_creds = service_account.Credentials.from_service_account_info(
-            info,
-            scopes=list(CLOUD_PLATFORM_SCOPE),
-        )
-        logger.info(
-            "Configured GCP credentials via in-memory GOOGLE_SERVICE_ACCOUNT_JSON",
+        try:
+            info = _decode_service_account_json(settings.google_service_account_json)
+            sa_creds = service_account.Credentials.from_service_account_info(
+                info,
+                scopes=list(CLOUD_PLATFORM_SCOPE),
+            )
+            logger.info(
+                "Configured GCP credentials via in-memory GOOGLE_SERVICE_ACCOUNT_JSON",
+                extra={"context": {"deploy_target": settings.deploy_target}},
+            )
+            return sa_creds, "service_account_json_env"
+        except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            logger.error(
+                "Invalid GOOGLE_SERVICE_ACCOUNT_JSON environment variable: must be valid "
+                "base64-encoded (or raw) GCP service account JSON. Falling back safely.",
+                extra={"context": {"error_type": type(exc).__name__}},
+            )
+            return None, "invalid_service_account_json"
+
+    if settings.deploy_target == "vercel" and (
+        settings.storage_backend.lower() == "gcp" or settings.use_vertex_ai
+    ):
+        logger.error(
+            "Missing GOOGLE_SERVICE_ACCOUNT_JSON (and GCP_WIF_AUDIENCE/GCP_SERVICE_ACCOUNT_EMAIL) "
+            "on Vercel with STORAGE_BACKEND=gcp or USE_VERTEX_AI=true. Falling back safely.",
             extra={"context": {"deploy_target": settings.deploy_target}},
         )
-        return sa_creds, "service_account_json_env"
+        return None, "missing_vercel_credentials"
 
     return None, "default_adc"
