@@ -17,7 +17,7 @@ from fastapi import (
     UploadFile,
     status,
 )
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
@@ -51,11 +51,23 @@ def format_ist(value: datetime) -> str:
 
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+FAVICON_PATH = Path(__file__).resolve().parent.parent / "static" / "favicon.svg"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.autoescape = True
 templates.env.filters["format_ist"] = format_ist
 
 router = APIRouter(tags=["pages"])
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon_ico() -> Response:
+    """Serve the SVG favicon at /favicon.ico to prevent browser 404s."""
+    if FAVICON_PATH.exists():
+        return FileResponse(FAVICON_PATH, media_type="image/svg+xml")
+    return RedirectResponse(
+        url="/static/favicon.svg",
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    )
 
 
 def _parse_report_type(report_type: str) -> ReportType:

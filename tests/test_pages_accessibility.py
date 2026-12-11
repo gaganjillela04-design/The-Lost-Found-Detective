@@ -118,6 +118,15 @@ def test_public_pages_and_static_assets_accessible() -> None:
         home_html = client.get("/").text
         assert 'id="theme-toggle"' in home_html
         assert 'aria-label="Switch to light theme"' in home_html
+        assert '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">' in home_html
+
+        fav_svg = client.get("/static/favicon.svg")
+        assert fav_svg.status_code == 200
+        assert "image/svg+xml" in fav_svg.headers["content-type"]
+
+        fav_ico = client.get("/favicon.ico")
+        assert fav_ico.status_code == 200
+        assert "image/svg+xml" in fav_ico.headers["content-type"]
 
         form_html = client.get("/report/found").text
         assert 'id="upload-dropzone"' in form_html
