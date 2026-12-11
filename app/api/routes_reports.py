@@ -1,5 +1,6 @@
 """JSON API endpoints for lost/found reports, images, matches, and notifications."""
 
+import json
 from datetime import datetime
 
 from fastapi import (
@@ -83,8 +84,8 @@ async def create_report(
         )
     except ValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=exc.errors(),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=json.loads(exc.json(include_context=False)),
         ) from exc
 
     image_bytes: bytes | None = None

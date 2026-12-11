@@ -168,6 +168,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash"
     embedding_model: str = "gemini-embedding-001"
     embedding_dimensionality: int = 768
+    gemini_timeout_seconds: float = Field(default=20.0, gt=0.0, le=120.0)
 
     token_pepper: str = "dev-local-pepper-change-in-production"
     rate_limit_reports_per_min: int = 15

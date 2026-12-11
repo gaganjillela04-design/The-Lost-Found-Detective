@@ -3,7 +3,9 @@
 import hashlib
 import math
 import re
-from typing import Any
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, TypeVar
 
 from google import genai
 from google.genai import types
@@ -21,6 +23,7 @@ from app.models import (
 from app.services.security import frame_untrusted_user_data
 
 logger = get_logger(__name__)
+_T = TypeVar("_T")
 
 COMMON_COLOURS = (
     "black",
@@ -140,19 +143,38 @@ class GeminiService:
         self.last_call_failed: bool = False
         self._init_client()
 
+    def _http_options(self) -> types.HttpOptions:
+        """Build per-request HTTP options with an explicit timeout in milliseconds."""
+        timeout_ms = max(1, int(self._settings.gemini_timeout_seconds * 1000))
+        return types.HttpOptions(timeout=timeout_ms)
+
+    def _call_with_timeout(self, fn: Callable[[], _T]) -> _T:
+        """Run a blocking Gemini SDK call with an explicit wall-clock timeout."""
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(fn)
+        try:
+            return future.result(timeout=self._settings.gemini_timeout_seconds)
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
     def _init_client(self) -> None:
         try:
+            http_options = self._http_options()
             if self._settings.use_vertex_ai and self._settings.google_cloud_project:
                 self._client = genai.Client(
                     vertexai=True,
                     project=self._settings.google_cloud_project,
                     location=self._settings.google_cloud_location,
                     credentials=self._credentials,
+                    http_options=http_options,
                 )
             elif self._settings.gemini_api_key and not self._settings.gemini_api_key.startswith(
                 "your-"
             ):
-                self._client = genai.Client(api_key=self._settings.gemini_api_key)
+                self._client = genai.Client(
+                    api_key=self._settings.gemini_api_key,
+                    http_options=http_options,
+                )
         except Exception as exc:
             logger.warning(
                 "Gemini client initialization skipped; using deterministic fallback",
@@ -243,14 +265,20 @@ class GeminiService:
         if image_bytes and image_mime_type:
             contents.append(types.Part.from_bytes(data=image_bytes, mime_type=image_mime_type))
 
-        response = self._client.models.generate_content(
-            model=self._settings.gemini_model,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                temperature=0.1,
-                response_mime_type="application/json",
-                response_schema=IntakeExtractionSchema,
-            ),
+        assert self._client is not None
+        client = self._client
+        http_options = self._http_options()
+        response = self._call_with_timeout(
+            lambda: client.models.generate_content(
+                model=self._settings.gemini_model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    temperature=0.1,
+                    response_mime_type="application/json",
+                    response_schema=IntakeExtractionSchema,
+                    http_options=http_options,
+                ),
+            )
         )
         parsed = IntakeExtractionSchema.model_validate_json(response.text or "{}")
         public = ExtractedPublicAttributes(
@@ -332,12 +360,17 @@ class GeminiService:
         """Compute embedding once for one text using EMBEDDING_MODEL (768 dims) or fallback."""
         if self._client is not None:
             try:
-                response = self._client.models.embed_content(
-                    model=self._settings.embedding_model,
-                    contents=text,
-                    config=types.EmbedContentConfig(
-                        output_dimensionality=self._settings.embedding_dimensionality,
-                    ),
+                client = self._client
+                http_options = self._http_options()
+                response = self._call_with_timeout(
+                    lambda: client.models.embed_content(
+                        model=self._settings.embedding_model,
+                        contents=text,
+                        config=types.EmbedContentConfig(
+                            output_dimensionality=self._settings.embedding_dimensionality,
+                            http_options=http_options,
+                        ),
+                    )
                 )
                 if response.embeddings and response.embeddings[0].values:
                     self.last_call_failed = False
@@ -385,6 +418,8 @@ class GeminiService:
         if self._client is not None:
             try:
                 assert self._client is not None
+                client = self._client
+                http_options = self._http_options()
                 prompt = (
                     "You are the Verification Agent for a campus Lost & Found platform.\n"
                     "Generate exactly 3 clear, specific ownership verification questions based on "
@@ -400,14 +435,17 @@ class GeminiService:
                         },
                     )
                 )
-                response = self._client.models.generate_content(
-                    model=self._settings.gemini_model,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.2,
-                        response_mime_type="application/json",
-                        response_schema=VerificationQuestionsSchema,
-                    ),
+                response = self._call_with_timeout(
+                    lambda: client.models.generate_content(
+                        model=self._settings.gemini_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            temperature=0.2,
+                            response_mime_type="application/json",
+                            response_schema=VerificationQuestionsSchema,
+                            http_options=http_options,
+                        ),
+                    )
                 )
                 parsed = VerificationQuestionsSchema.model_validate_json(response.text or "{}")
                 questions = [
@@ -465,6 +503,8 @@ class GeminiService:
         if self._client is not None:
             try:
                 assert self._client is not None
+                client = self._client
+                http_options = self._http_options()
                 qa_pairs = [
                     {"question": q.question, "claimant_answer": ans}
                     for q, ans in zip(questions, answers, strict=True)
@@ -483,14 +523,17 @@ class GeminiService:
                         },
                     )
                 )
-                response = self._client.models.generate_content(
-                    model=self._settings.gemini_model,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.0,
-                        response_mime_type="application/json",
-                        response_schema=VerificationEvalSchema,
-                    ),
+                response = self._call_with_timeout(
+                    lambda: client.models.generate_content(
+                        model=self._settings.gemini_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            temperature=0.0,
+                            response_mime_type="application/json",
+                            response_schema=VerificationEvalSchema,
+                            http_options=http_options,
+                        ),
+                    )
                 )
                 parsed = VerificationEvalSchema.model_validate_json(response.text or "{}")
                 self.last_call_failed = False

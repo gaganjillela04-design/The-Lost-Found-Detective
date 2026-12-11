@@ -1459,12 +1459,20 @@ html.js .reveal-visible [data-reveal-card] {
 .footer-wordmark {
   font-family: var(--font-display);
   font-weight: 700;
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+  margin: 0;
+  user-select: none;
+}
+
+.footer-wordmark::before {
+  content: "LOST & FOUND.";
+  display: block;
   font-size: clamp(2.2rem, 11vw, 7.25rem);
   line-height: 0.92;
   letter-spacing: -0.03em;
   color: var(--wordmark-color);
-  margin: 0;
-  user-select: none;
 }
 
 .footer-bottom {

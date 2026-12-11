@@ -169,3 +169,25 @@ def test_rate_limiting_enforced_on_report_creation() -> None:
         assert client.post("/api/reports", data=payload).status_code == 201
         r3 = client.post("/api/reports", data=payload)
         assert r3.status_code == 429
+
+
+def test_future_event_timestamp_returns_422_json() -> None:
+    """POST /api/reports with a future event_timestamp returns clean 422 JSON, not 500."""
+    future = (datetime.now(UTC) + timedelta(hours=2)).isoformat()
+    with _client(seed=False) as client:
+        resp = client.post(
+            "/api/reports",
+            data={
+                "report_type": "lost",
+                "category": "Keys",
+                "description": "Silver keys with a red tag lost near Main Gate.",
+                "event_timestamp": future,
+                "location": "Main Gate",
+                "contact_name": "Alex",
+                "contact_email": "alex@campus.edu",
+            },
+        )
+        assert resp.status_code == 422
+        body = resp.json()
+        assert "detail" in body
+        assert any("future" in str(err).lower() for err in body["detail"])

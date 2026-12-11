@@ -1,6 +1,7 @@
 """Phase 6 tests: full API end-to-end flows, HTML claim flow, and mocked Gemini SDK calls."""
 
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from unittest.mock import MagicMock
@@ -375,6 +376,39 @@ def test_gemini_service_uses_structured_schema_and_handles_transient_failure(
     assert service.last_call_failed is True
     assert len(questions) == 3
     assert isinstance(questions[0], VerificationQuestion)
+    assert any(
+        rec.levelno == logging.WARNING and "fallback" in rec.message.lower()
+        for rec in caplog.records  # type: ignore[attr-defined]
+    )
+
+
+def test_gemini_service_times_out_slow_call_and_falls_back_with_warning(
+    caplog: object,
+) -> None:
+    """Slow Gemini SDK calls time out cleanly, fall back deterministically, and log WARNING."""
+    service = GeminiService(
+        Settings(gemini_api_key="", use_vertex_ai=False, gemini_timeout_seconds=0.05)
+    )
+    mock_client = MagicMock()
+
+    def slow_generate(**_kwargs: object) -> object:
+        time.sleep(0.3)
+        return MagicMock(text="{}")
+
+    mock_client.models.generate_content.side_effect = slow_generate
+    service._client = mock_client
+
+    caplog.set_level(logging.WARNING)  # type: ignore[attr-defined]
+    pub, priv, used_ai = service.extract_item_attributes(
+        report_type=ReportType.FOUND,
+        category=ItemCategory.WALLET_PURSE,
+        description="Brown leather Fossil wallet found near Canteen.",
+        private_notes="Metro pass inside",
+    )
+    assert used_ai is False
+    assert service.last_call_failed is True
+    assert pub.brand == "Fossil"
+    assert priv.contents == ["Metro pass inside"]
     assert any(
         rec.levelno == logging.WARNING and "fallback" in rec.message.lower()
         for rec in caplog.records  # type: ignore[attr-defined]

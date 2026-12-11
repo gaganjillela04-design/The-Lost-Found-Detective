@@ -159,4 +159,5 @@ def test_settings_defaults_no_network_required() -> None:
     assert settings.gemini_model == "gemini-3.5-flash"
     assert settings.embedding_model == "gemini-embedding-001"
     assert settings.embedding_dimensionality == 768
+    assert settings.gemini_timeout_seconds == 20.0
     assert settings.google_cloud_location == "global"
