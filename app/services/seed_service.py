@@ -99,9 +99,13 @@ def _build_seed_record(
     )
 
 
+SEED_IDS: tuple[str, ...] = tuple(f"seed-{i:03d}" for i in range(1, 11))
+
+
 def seed_demo_data_if_empty(repo: DataRepository, orchestrator: AgentOrchestrator) -> int:
     """Seed 10 realistic text-only campus items with fixed IDs without calling Gemini."""
-    if repo.get_item("seed-001") is not None or repo.count_items() > 0:
+    existing_ids = repo.get_existing_item_ids(list(SEED_IDS))
+    if len(existing_ids) == len(SEED_IDS):
         return 0
 
     pepper = orchestrator._settings.token_pepper
@@ -283,18 +287,19 @@ def seed_demo_data_if_empty(repo: DataRepository, orchestrator: AgentOrchestrato
         ),
     ]
 
-    created_items: list[ItemRecord] = []
-    for item in seed_items:
-        if repo.create_item_if_absent(item):
-            created_items.append(item)
-
+    missing_items = [item for item in seed_items if item.id not in existing_ids]
+    created_items = repo.create_items_if_absent(missing_items)
     if not created_items:
         return 0
+
+    items_by_id: dict[str, ItemRecord] = {item.id: item for item in created_items}
 
     for item in created_items:
         opposite = ReportType.FOUND if item.report_type == ReportType.LOST else ReportType.LOST
         compat = COMPATIBLE_CATEGORIES.get(item.category, {item.category})
         candidates = repo.list_candidate_items(report_type=opposite, categories=compat)
+        for cand in candidates:
+            items_by_id.setdefault(cand.id, cand)
         match_out = orchestrator.matching.run(
             MatchingInput(
                 target_item=item,
@@ -309,7 +314,7 @@ def seed_demo_data_if_empty(repo: DataRepository, orchestrator: AgentOrchestrato
                 (saved_match.lost_item_id, "Possible match found for your lost item"),
                 (saved_match.found_item_id, "Possible owner report matched"),
             ):
-                target = repo.get_item(target_id)
+                target = items_by_id.get(target_id) or repo.get_item(target_id)
                 if not target:
                     continue
                 if target.status == ItemStatus.REPORTED:
@@ -321,6 +326,7 @@ def seed_demo_data_if_empty(repo: DataRepository, orchestrator: AgentOrchestrato
                             }
                         )
                     )
+                    items_by_id[target_id] = target
                 repo.create_notification(
                     NotificationRecord(
                         id=f"seed-notif-{target_id}-{saved_match.id}",

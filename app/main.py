@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.agents.orchestrator import AgentOrchestrator
@@ -19,9 +20,9 @@ from app.logging_config import configure_logging, get_logger
 from app.repositories import (
     InMemoryDataRepository,
     InMemoryImageStorage,
-    SupabaseDataRepository,
     create_repositories,
 )
+from app.services.cache import TTLCache
 from app.services.gcp_auth import (
     build_gcp_credentials,
     reset_request_oidc_token,
@@ -58,8 +59,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         requested_backend = effective_cfg.storage_backend.lower()
         try:
             repo, image_storage = create_repositories(effective_cfg, credentials=credentials)
-            if isinstance(repo, SupabaseDataRepository):
-                repo.check_connection()
+            # When seeding is enabled, seed_demo_data_if_empty proves the Supabase connection.
+            if requested_backend == "supabase" and not effective_cfg.seed_demo_data:
+                check_fn = getattr(repo, "check_connection", None)
+                if callable(check_fn):
+                    check_fn()
         except Exception as exc:
             if requested_backend == "supabase":
                 logger.error(
@@ -115,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             gemini=gemini,
             orchestrator=orchestrator,
             rate_limiter=InMemoryRateLimiter(window_seconds=60),
+            cache=TTLCache(ttl_seconds=15.0, max_entries=64),
         )
         logger.info(
             "Application started",
@@ -155,6 +160,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             reset_request_oidc_token(oidc_ctx)
         for header, value in SECURITY_HEADERS.items():
             response.headers[header] = value
+        if request.url.path.startswith("/static/") and response.status_code == 200:
+            response.headers.setdefault(
+                "Cache-Control", "public, max-age=31536000, immutable"
+            )
+        else:
+            response.headers.setdefault("Cache-Control", "private, no-store")
         # Log request path only (never query strings or tokens)
         logger.info(
             "HTTP request handled",
@@ -167,6 +178,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
         return response
+
+    app.add_middleware(GZipMiddleware, minimum_size=500)
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

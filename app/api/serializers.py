@@ -54,11 +54,18 @@ def to_match_public_views(
     matches: list[MatchRecord],
     repo: DataRepository,
 ) -> list[MatchPublicView]:
-    """Convert stored MatchRecords into safe public match cards."""
+    """Convert stored MatchRecords into safe public match cards in a single batch lookup."""
+    if not matches:
+        return []
+    counterpart_ids = [
+        m.found_item_id if m.lost_item_id == item_id else m.lost_item_id
+        for m in matches
+    ]
+    counterparts = repo.get_public_items_by_ids(counterpart_ids)
     views: list[MatchPublicView] = []
     for m in matches:
         counterpart_id = m.found_item_id if m.lost_item_id == item_id else m.lost_item_id
-        counterpart = repo.get_item(counterpart_id)
+        counterpart = counterparts.get(counterpart_id)
         if counterpart is None:
             continue
         views.append(
@@ -71,7 +78,7 @@ def to_match_public_views(
                 counterpart_location=counterpart.location,
                 counterpart_description=counterpart.public_attributes.normalised_description
                 or counterpart.description,
-                counterpart_image_url=build_image_url(counterpart),
+                counterpart_image_url=counterpart.image_url,
                 counterpart_is_sensitive_id=counterpart.is_sensitive_id,
                 score=m.score,
                 breakdown=m.breakdown,

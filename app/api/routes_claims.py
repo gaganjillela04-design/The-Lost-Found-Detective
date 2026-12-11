@@ -61,6 +61,7 @@ def initiate_claim(
         allow_found_owner=False,
     )
     claim = container.orchestrator.initiate_claim(match_id)
+    container.cache.clear()
     return to_claim_public(claim, max_attempts=container.settings.max_claim_attempts)
 
 
@@ -114,6 +115,7 @@ def verify_claim(
 
     try:
         updated = container.orchestrator.submit_verification_answers(claim_id, body.answers)
+        container.cache.clear()
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 

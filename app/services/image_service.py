@@ -1,9 +1,13 @@
 """Upload validation, EXIF stripping, compression, and ID-card Gaussian blur."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from io import BytesIO
+from typing import TYPE_CHECKING
 
-from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
+if TYPE_CHECKING:
+    from PIL import Image as PILImage
 
 ALLOWED_IMAGE_TYPES: dict[str, str] = {
     "JPEG": "image/jpeg",
@@ -40,8 +44,10 @@ def detect_magic_image_type(raw: bytes) -> str | None:
     return None
 
 
-def _save_clean_image(image: Image.Image, fmt: str, max_dim: int) -> tuple[bytes, int, int]:
+def _save_clean_image(image: PILImage.Image, fmt: str, max_dim: int) -> tuple[bytes, int, int]:
     """Resize if needed and re-encode without EXIF/GPS metadata."""
+    from PIL import Image
+
     copy = image.copy()
     copy.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
 
@@ -77,6 +83,8 @@ def process_uploaded_image(raw: bytes, max_bytes: int = 5 * 1024 * 1024) -> Proc
     detected_fmt = detect_magic_image_type(raw)
     if detected_fmt is None or detected_fmt not in ALLOWED_IMAGE_TYPES:
         raise ImageValidationError("Only JPEG, PNG, and WebP images are permitted.")
+
+    from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
     try:
         with Image.open(BytesIO(raw)) as img:

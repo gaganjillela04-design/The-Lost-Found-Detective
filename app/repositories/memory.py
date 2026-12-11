@@ -211,6 +211,32 @@ class InMemoryDataRepository(DataRepository):
                 "items_returned": items_returned,
             }
 
+    def get_existing_item_ids(self, item_ids: list[str]) -> set[str]:
+        with self._lock:
+            return {item_id for item_id in item_ids if item_id in self._items}
+
+    def create_items_if_absent(self, items: list[ItemRecord]) -> list[ItemRecord]:
+        created: list[ItemRecord] = []
+        with self._lock:
+            for item in items:
+                if item.id not in self._items:
+                    self._items[item.id] = item.model_copy(deep=True)
+                    created.append(item.model_copy(deep=True))
+        return created
+
+    def list_matches_for_found_items(self, found_item_ids: list[str]) -> list[MatchRecord]:
+        if not found_item_ids:
+            return []
+        wanted = set(found_item_ids)
+        with self._lock:
+            matches = [
+                m.model_copy(deep=True)
+                for m in self._matches.values()
+                if m.found_item_id in wanted
+            ]
+            matches.sort(key=lambda m: m.score, reverse=True)
+            return matches
+
 
 class InMemoryImageStorage(ImageStorage):
     """In-memory binary store for sanitized and blurred thumbnails."""

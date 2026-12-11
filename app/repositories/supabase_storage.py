@@ -2,8 +2,6 @@
 
 from typing import Any
 
-from storage3.exceptions import StorageApiError
-
 from app.repositories.base import ImageStorage
 
 
@@ -23,7 +21,7 @@ def _infer_content_type(key: str, data: bytes) -> str:
     return "image/jpeg"
 
 
-def _is_not_found_error(exc: StorageApiError) -> bool:
+def _is_not_found_error(exc: Exception) -> bool:
     """Return True if a Supabase Storage API error represents a missing object."""
     status_str = str(getattr(exc, "status", ""))
     message = str(getattr(exc, "message", "")).lower()
@@ -46,6 +44,8 @@ class SupabaseImageStorage(ImageStorage):
         return key
 
     def get_bytes(self, key: str) -> tuple[bytes, str] | None:
+        from storage3.exceptions import StorageApiError
+
         try:
             data = self._client.storage.from_(self._bucket_name).download(key)
         except StorageApiError as exc:
@@ -62,6 +62,8 @@ class SupabaseImageStorage(ImageStorage):
         return None
 
     def delete_bytes(self, key: str) -> None:
+        from storage3.exceptions import StorageApiError
+
         try:
             self._client.storage.from_(self._bucket_name).remove([key])
         except StorageApiError as exc:

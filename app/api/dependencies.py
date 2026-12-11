@@ -8,6 +8,7 @@ from app.agents.orchestrator import AgentOrchestrator
 from app.config import Settings
 from app.models import ItemRecord
 from app.repositories.base import DataRepository, ImageStorage
+from app.services.cache import TTLCache
 from app.services.gemini_client import GeminiService
 from app.services.security import InMemoryRateLimiter, verify_token
 
@@ -22,6 +23,7 @@ class AppContainer:
     gemini: GeminiService
     orchestrator: AgentOrchestrator
     rate_limiter: InMemoryRateLimiter
+    cache: TTLCache
 
 
 def get_container(request: Request) -> AppContainer:

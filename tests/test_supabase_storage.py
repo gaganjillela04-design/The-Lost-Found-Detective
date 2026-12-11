@@ -76,13 +76,16 @@ class _FakeTableQuery:
 
     def upsert(
         self,
-        json: dict[str, Any],
+        json: dict[str, Any] | list[dict[str, Any]],
         *,
         on_conflict: str = "id",
         ignore_duplicates: bool = False,
     ) -> "_FakeTableQuery":
         self._op = "upsert"
-        self._payload = dict(json)
+        if isinstance(json, list):
+            self._payload = [dict(row) for row in json]
+        else:
+            self._payload = dict(json)
         self._on_conflict = on_conflict
         self._ignore_duplicates = ignore_duplicates
         return self
@@ -147,15 +150,26 @@ class _FakeTableQuery:
 
         if self._op == "upsert":
             conflict_key = self._on_conflict
-            conflict_val = self._payload.get(conflict_key)
-            for idx, existing in enumerate(rows):
-                if existing.get(conflict_key) == conflict_val:
+            payload_list = (
+                self._payload if isinstance(self._payload, list) else [self._payload]
+            )
+            affected: list[dict[str, Any]] = []
+            for item_payload in payload_list:
+                conflict_val = item_payload.get(conflict_key)
+                found_idx: int | None = None
+                for idx, existing in enumerate(rows):
+                    if existing.get(conflict_key) == conflict_val:
+                        found_idx = idx
+                        break
+                if found_idx is not None:
                     if self._ignore_duplicates:
-                        return _FakeResponse(data=[])
-                    rows[idx] = dict(self._payload)
-                    return _FakeResponse(data=[dict(self._payload)])
-            rows.append(dict(self._payload))
-            return _FakeResponse(data=[dict(self._payload)])
+                        continue
+                    rows[found_idx] = dict(item_payload)
+                    affected.append(dict(item_payload))
+                else:
+                    rows.append(dict(item_payload))
+                    affected.append(dict(item_payload))
+            return _FakeResponse(data=affected)
 
         if self._op == "update":
             updated: list[dict[str, Any]] = []

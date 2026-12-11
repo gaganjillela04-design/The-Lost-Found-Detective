@@ -104,6 +104,7 @@ async def create_report(
             image_bytes=image_bytes,
             require_photo=(validated.report_type == ReportType.FOUND),
         )
+        container.cache.clear()
     except ImageValidationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -118,6 +119,7 @@ async def create_report(
 @router.get("", response_model=ItemListResponse)
 def list_reports(
     request: Request,
+    response: Response,
     report_type: ReportType | None = Query(default=None),
     category: ItemCategory | None = Query(default=None),
     location: CampusLocation | None = Query(default=None),
@@ -127,29 +129,49 @@ def list_reports(
 ) -> ItemListResponse:
     """List paginated public reports with optional filters."""
     container = get_container(request)
-    items, total = container.repo.list_items(
+    cache_key = (
+        "api_reports",
+        report_type.value if report_type else "",
+        category.value if category else "",
+        location.value if location else "",
+        since.isoformat() if since else "",
+        page,
+        page_size,
+    )
+    cached = container.cache.get(cache_key)
+    if cached is not None:
+        response.headers["Cache-Control"] = "public, s-maxage=15, stale-while-revalidate=120"
+        return cached
+
+    items, total = container.repo.list_public_items(
         report_type=report_type,
         category=category,
         location=location,
         since=since,
         page=page,
         page_size=page_size,
+        include_logs=True,
     )
-    return ItemListResponse(
-        items=[to_public_item(i) for i in items],
+    payload = ItemListResponse(
+        items=items,
         total=total,
         page=page,
         page_size=page_size,
     )
+    container.cache.set(cache_key, payload)
+    response.headers["Cache-Control"] = "public, s-maxage=15, stale-while-revalidate=120"
+    return payload
 
 
 @router.get("/{item_id}", response_model=ItemOwnerResponse | ItemPublicResponse)
 def get_report(
     item_id: str,
     request: Request,
+    response: Response,
     x_report_token: str | None = Header(default=None, alias="X-Report-Token"),
 ) -> ItemOwnerResponse | ItemPublicResponse:
     """Get a single report (redacted public view unless X-Report-Token is valid)."""
+    response.headers["Cache-Control"] = "private, no-store"
     item, is_owner = get_optional_api_owner_item(item_id, request, x_report_token)
     if is_owner:
         return to_owner_item(item)
@@ -157,13 +179,18 @@ def get_report(
 
 
 @router.get("/{item_id}/matches", response_model=list[MatchPublicView])
-def get_report_matches(item_id: str, request: Request) -> list[MatchPublicView]:
+def get_report_matches(
+    item_id: str,
+    request: Request,
+    response: Response,
+) -> list[MatchPublicView]:
     """Return ranked candidate matches for a report."""
     container = get_container(request)
-    item = container.repo.get_item(item_id)
+    item = container.repo.get_public_item_with_token_hash(item_id)
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
     matches = container.repo.list_matches_for_item(item_id)
+    response.headers["Cache-Control"] = "public, s-maxage=15, stale-while-revalidate=120"
     return to_match_public_views(item_id, matches, container.repo)
 
 
@@ -175,22 +202,34 @@ def get_report_image(
 ) -> Response:
     """Serve safe public image (always blurred for sensitive IDs unless valid owner header)."""
     container = get_container(request)
-    item = container.repo.get_item(item_id)
-    if item is None:
+    meta = container.repo.get_item_image_meta(item_id)
+    if meta is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    token_hash, is_sensitive_id, image_key, blurred_image_key = meta
 
-    is_owner = verify_token(x_report_token, item.token_hash, container.settings.token_pepper)
-    if item.is_sensitive_id and not is_owner:
-        key = item.blurred_image_key
-    else:
-        key = item.image_key or item.blurred_image_key
+    is_owner = verify_token(x_report_token, token_hash, container.settings.token_pepper)
+    key = (
+        blurred_image_key
+        if is_sensitive_id and not is_owner
+        else (image_key or blurred_image_key)
+    )
 
     if not key:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
 
+    cache_control = (
+        "private, no-store"
+        if (x_report_token is not None or is_owner)
+        else "public, max-age=3600"
+    )
+
     signed_url = container.image_storage.get_signed_url(key, expires_seconds=180)
     if signed_url:
-        return RedirectResponse(url=signed_url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+        return RedirectResponse(
+            url=signed_url,
+            status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+            headers={"Cache-Control": "private, no-store", "Vary": "X-Report-Token"},
+        )
 
     stored = container.image_storage.get_bytes(key)
     if stored is None:
@@ -199,7 +238,7 @@ def get_report_image(
     return Response(
         content=data,
         media_type=content_type,
-        headers={"Cache-Control": "private, max-age=120"},
+        headers={"Cache-Control": cache_control, "Vary": "X-Report-Token"},
     )
 
 
@@ -216,6 +255,7 @@ def update_report_status(
     target = ItemStatus(body.target_status)
     try:
         updated = container.orchestrator.transition_item_status(item_id, target)
+        container.cache.clear()
     except InvalidStatusTransitionError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return to_owner_item(updated)
@@ -255,4 +295,5 @@ def delete_report(
         if key:
             container.image_storage.delete_bytes(key)
     container.repo.delete_item_and_related(item_id)
+    container.cache.clear()
     return {"status": "deleted", "item_id": item_id}

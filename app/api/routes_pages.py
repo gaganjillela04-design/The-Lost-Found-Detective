@@ -1,5 +1,6 @@
 """Server-rendered Jinja2 HTML page routes."""
 
+import hashlib
 import math
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -51,10 +52,37 @@ def format_ist(value: datetime) -> str:
 
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
-FAVICON_PATH = Path(__file__).resolve().parent.parent / "static" / "favicon.svg"
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+FAVICON_PATH = STATIC_DIR / "favicon.svg"
+
+PUBLIC_PAGE_CACHE_CONTROL = "public, s-maxage=15, stale-while-revalidate=120"
+PRIVATE_NO_STORE = "private, no-store"
+
+
+def _compute_static_hashes() -> dict[str, str]:
+    hashes: dict[str, str] = {}
+    if STATIC_DIR.exists():
+        for file_path in STATIC_DIR.iterdir():
+            if file_path.is_file():
+                hashes[file_path.name] = hashlib.sha256(file_path.read_bytes()).hexdigest()[:8]
+    return hashes
+
+
+STATIC_ASSET_HASHES = _compute_static_hashes()
+
+
+def asset_url(filename: str) -> str:
+    """Return a versioned /static/{filename}?v={hash} URL for long-lived CDN caching."""
+    version = STATIC_ASSET_HASHES.get(filename)
+    if version:
+        return f"/static/{filename}?v={version}"
+    return f"/static/{filename}"
+
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.autoescape = True
 templates.env.filters["format_ist"] = format_ist
+templates.env.globals["asset_url"] = asset_url
 
 router = APIRouter(tags=["pages"])
 
@@ -63,7 +91,11 @@ router = APIRouter(tags=["pages"])
 def favicon_ico() -> Response:
     """Serve the SVG favicon at /favicon.ico to prevent browser 404s."""
     if FAVICON_PATH.exists():
-        return FileResponse(FAVICON_PATH, media_type="image/svg+xml")
+        return FileResponse(
+            FAVICON_PATH,
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
     return RedirectResponse(
         url="/static/favicon.svg",
         status_code=status.HTTP_307_TEMPORARY_REDIRECT,
@@ -84,23 +116,39 @@ def _parse_report_type(report_type: str) -> ReportType:
 def home_page(request: Request) -> HTMLResponse:
     """Render the home page with live stats and recent autonomous matches."""
     container = get_container(request)
-    stats = container.repo.get_stats()
-    found_items, _ = container.repo.list_items(report_type=ReportType.FOUND, page=1, page_size=12)
-    recent_matches: list[dict[str, Any]] = []
-    seen_match_ids: set[str] = set()
-    for fi in found_items:
-        for m in container.repo.list_matches_for_item(fi.id):
-            if m.id not in seen_match_ids:
-                seen_match_ids.add(m.id)
-                recent_matches.append({"match": m, "found_item": fi})
+    cached = container.cache.get("home_data")
+    if cached is not None:
+        stats, recent_matches = cached
+    else:
+        stats = container.repo.get_stats()
+        found_items, _ = container.repo.list_public_items(
+            report_type=ReportType.FOUND,
+            page=1,
+            page_size=12,
+            include_logs=False,
+        )
+        matches = container.repo.list_matches_for_found_items([fi.id for fi in found_items])
+        matches_by_found: dict[str, list[Any]] = {}
+        for m in matches:
+            matches_by_found.setdefault(m.found_item_id, []).append(m)
+
+        recent_matches = []
+        seen_match_ids: set[str] = set()
+        for fi in found_items:
+            for m in matches_by_found.get(fi.id, ()):
+                if m.id not in seen_match_ids:
+                    seen_match_ids.add(m.id)
+                    recent_matches.append({"match": m, "found_item": fi})
+                if len(recent_matches) >= 4:
+                    break
             if len(recent_matches) >= 4:
                 break
-        if len(recent_matches) >= 4:
-            break
+        container.cache.set("home_data", (stats, recent_matches))
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
+        headers={"Cache-Control": PUBLIC_PAGE_CACHE_CONTROL},
         context={
             "stats": stats,
             "recent_matches": recent_matches,
@@ -207,12 +255,14 @@ async def submit_report_page(
                 image_bytes=image_bytes,
                 require_photo=(rt == ReportType.FOUND),
             )
+            container.cache.clear()
             management_path = f"/reports/{item.id}?token={token}"
             base_url = str(request.base_url).rstrip("/")
             return templates.TemplateResponse(
                 request=request,
                 name="report_created.html",
                 status_code=status.HTTP_201_CREATED,
+                headers={"Cache-Control": PRIVATE_NO_STORE},
                 context={
                     "item": item,
                     "management_token": token,
@@ -261,21 +311,29 @@ def browse_page(
             since_dt = None
 
     page_size = 9
-    items, total = container.repo.list_items(
-        report_type=ReportType.FOUND,
-        category=cat_filter,
-        location=loc_filter,
-        since=since_dt,
-        page=page,
-        page_size=page_size,
-    )
+    cache_key = ("browse", category, location, since, page, page_size)
+    cached = container.cache.get(cache_key)
+    if cached is not None:
+        items, total = cached
+    else:
+        items, total = container.repo.list_public_items(
+            report_type=ReportType.FOUND,
+            category=cat_filter,
+            location=loc_filter,
+            since=since_dt,
+            page=page,
+            page_size=page_size,
+            include_logs=False,
+        )
+        container.cache.set(cache_key, (items, total))
     total_pages = max(1, math.ceil(total / page_size))
 
     return templates.TemplateResponse(
         request=request,
         name="browse.html",
+        headers={"Cache-Control": PUBLIC_PAGE_CACHE_CONTROL},
         context={
-            "items": [to_public_item(i) for i in items],
+            "items": items,
             "total": total,
             "page": page,
             "total_pages": total_pages,
@@ -296,19 +354,22 @@ def report_detail_page(
 ) -> HTMLResponse:
     """Render report details, ranked matches, and Agent Activity Log timeline."""
     container = get_container(request)
-    item = container.repo.get_item(item_id)
-    if item is None:
+    result = container.repo.get_public_item_with_token_hash(item_id)
+    if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    pub_item, token_hash = result
 
-    is_owner = verify_token(token, item.token_hash, container.settings.token_pepper)
+    is_owner = verify_token(token, token_hash, container.settings.token_pepper)
     matches = container.repo.list_matches_for_item(item_id)
     match_views = to_match_public_views(item_id, matches, container.repo)
 
+    cache_header = PUBLIC_PAGE_CACHE_CONTROL if token is None else PRIVATE_NO_STORE
     return templates.TemplateResponse(
         request=request,
         name="report_detail.html",
+        headers={"Cache-Control": cache_header},
         context={
-            "item": to_public_item(item),
+            "item": pub_item,
             "matches": match_views,
             "is_owner": is_owner,
             "owner_token": token if is_owner else "",
@@ -336,6 +397,7 @@ def update_status_form(
         if next_status not in {ItemStatus.RETURNED, ItemStatus.CLOSED}:
             raise ValueError("Unsupported status action.")
         container.orchestrator.transition_item_status(item_id, next_status)
+        container.cache.clear()
     except (InvalidStatusTransitionError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -364,6 +426,7 @@ def notifications_page(
     return templates.TemplateResponse(
         request=request,
         name="notifications.html",
+        headers={"Cache-Control": PRIVATE_NO_STORE},
         context={
             "item": to_public_item(item),
             "notifications": notes,
@@ -394,9 +457,11 @@ def claim_page(
         )
 
     claim = container.orchestrator.initiate_claim(match_id)
+    container.cache.clear()
     return templates.TemplateResponse(
         request=request,
         name="claim_verify.html",
+        headers={"Cache-Control": PRIVATE_NO_STORE},
         context={
             "claim": to_claim_public(claim, container.settings.max_claim_attempts),
             "owner_token": token,
@@ -439,6 +504,7 @@ def submit_claim_page(
     else:
         try:
             updated = container.orchestrator.submit_verification_answers(claim_id, answers)
+            container.cache.clear()
         except ValueError as exc:
             error_message = str(exc)
             updated = container.repo.get_claim(claim_id) or claim
@@ -446,6 +512,7 @@ def submit_claim_page(
     return templates.TemplateResponse(
         request=request,
         name="claim_verify.html",
+        headers={"Cache-Control": PRIVATE_NO_STORE},
         context={
             "claim": to_claim_public(updated, container.settings.max_claim_attempts),
             "owner_token": token,
@@ -478,6 +545,7 @@ def pickup_page(
     return templates.TemplateResponse(
         request=request,
         name="pickup.html",
+        headers={"Cache-Control": PRIVATE_NO_STORE},
         context={
             "item": to_public_item(item),
             "pickup_plan": pickup_plan,
